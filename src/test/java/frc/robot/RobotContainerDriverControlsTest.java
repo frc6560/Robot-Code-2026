@@ -196,7 +196,7 @@ class RobotContainerDriverControlsTest {
         assertEquals(0, indexer.getFloorTargetRPM());
         assertEquals(0, indexer.getTunnelTargetRPM());
     }
-    @Test void mechanismsAndVisionInitializeAndXRequestsCameraReset() throws Exception {
+    @Test void xWaitsForAFreshCameraFrameBeforeResettingPose() throws Exception {
         DriverStationSim.setDsAttached(true);
         DriverStationSim.setEnabled(true);
         DriverStationSim.setAutonomous(false);
@@ -213,9 +213,18 @@ class RobotContainerDriverControlsTest {
         var rightCamera = nt.getTable(Constants.LimelightConstants.RIGHT_CAMERA).getEntry("botpose_wpiblue");
         var predictedPose = nt.getStructTopic("/SmartDashboard/Vision/Right/RawPose", Pose2d.struct)
             .subscribe(Pose2d.kZero);
-        rightCamera.setDoubleArray(new double[] {2.5, 3.0, 0, 0, 0, 30, 0, 1, 0, 2, 0});
         try {
+            Pose2d startPose = new Pose2d(1.0, 1.0, new edu.wpi.first.math.geometry.Rotation2d());
+            container.getDrivebase().resetOdometry(startPose);
+            rightCamera.setDoubleArray(new double[] {2.5, 3.0, 0, 0, 0, 30, 1000, 1, 0, 2, 0});
             setButton(XboxController.Button.kX, true);
+            Pose2d poseAfterStaleFrame = container.getDrivebase().getPose();
+            assertEquals(startPose.getX(), poseAfterStaleFrame.getX(), 1e-3);
+            assertEquals(startPose.getY(), poseAfterStaleFrame.getY(), 1e-3);
+            assertEquals(0, poseAfterStaleFrame.getRotation().getDegrees(), 1e-3);
+
+            rightCamera.setDoubleArray(new double[] {2.5, 3.0, 0, 0, 0, 30, 0, 1, 0, 2, 0});
+            runCycles(4);
             Pose2d resetPose = container.getDrivebase().getPose();
             assertEquals(2.5, resetPose.getX(), 1e-3);
             assertEquals(3.0, resetPose.getY(), 1e-3);
@@ -225,6 +234,32 @@ class RobotContainerDriverControlsTest {
             setButton(XboxController.Button.kX, false);
             rightCamera.unpublish();
             predictedPose.close();
+        }
+    }
+
+    @Test void odometryFusesACachedCameraFrameOnlyOnce() throws Exception {
+        RobotContainer container = new RobotContainer();
+        var drivebase = container.getDrivebase();
+        var drive = drivebase.getSwerveDrive();
+        var vision = getField(container, "vision", frc.robot.subsystems.vision.VisionSubsystem.class);
+        var cameraPose = edu.wpi.first.networktables.NetworkTableInstance.getDefault()
+            .getTable(Constants.LimelightConstants.RIGHT_CAMERA).getEntry("botpose_orb_wpiblue");
+
+        drive.stopOdometryThread();
+        try {
+            drivebase.resetOdometry(new Pose2d(1.0, 1.0, new edu.wpi.first.math.geometry.Rotation2d()));
+            drive.updateOdometry();
+            cameraPose.setDoubleArray(new double[] {1.5, 1.0, 0, 0, 0, 0, 0, 1, 0, 1, 0});
+            drive.updateOdometry();
+            vision.periodic();
+            double correctedX = drivebase.getPose().getX();
+            assertTrue(correctedX > 1.0 + 1e-3);
+
+            drive.updateOdometry();
+            vision.periodic();
+            assertEquals(correctedX, drivebase.getPose().getX(), 1e-3);
+        } finally {
+            cameraPose.unpublish();
         }
     }
 

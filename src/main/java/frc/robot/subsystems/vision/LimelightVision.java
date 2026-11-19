@@ -19,6 +19,7 @@ import frc.robot.utility.LimelightHelpers.PoseEstimate;
 
 public class LimelightVision{
     private static final double FIELD_MARGIN_METERS = 1.0;
+    private static final double MAX_RESET_FRAME_AGE_SECONDS = 0.5;
 
     private Pose2d robotPose2d = new Pose2d();
     private double latency = 0.0;
@@ -29,6 +30,7 @@ public class LimelightVision{
     private boolean measurementAccepted = true;
     private final StructPublisher<Pose2d> posePublisher;
     private double nextTelemetry;
+    private double lastProcessedCaptureTimestamp = Double.NEGATIVE_INFINITY;
 
     private SwerveSubsystem drivebase;
 
@@ -62,16 +64,18 @@ public class LimelightVision{
     }
 
     public void updateLimelightEstimate(PoseEstimate poseEstimate){
-        measurementAccepted = true;
+        measurementAccepted = false;
 
-        if(poseEstimate == null){
+        double now = Timer.getFPGATimestamp();
+        if (poseEstimate == null || !isValidCaptureTimestamp(poseEstimate.timestampSeconds, now)
+                || poseEstimate.timestampSeconds <= lastProcessedCaptureTimestamp) {
             return;
         }
+        lastProcessedCaptureTimestamp = poseEstimate.timestampSeconds;
 
         robotPose2d = poseEstimate.pose;
         latency = poseEstimate.latency / 1000.0; // in seconds
 
-        double now = Timer.getFPGATimestamp();
         if (now >= nextTelemetry && robotPose2d != null
                 && Double.isFinite(robotPose2d.getX()) && Double.isFinite(robotPose2d.getY())
                 && Double.isFinite(robotPose2d.getRotation().getRadians())) {
@@ -104,7 +108,7 @@ public class LimelightVision{
         // Adds our vision measurement
         drivebase.getSwerveDrive().addVisionMeasurement(
             robotPose2d,
-            fusionTimestamp(Timer.getFPGATimestamp(), latency)
+            poseEstimate.timestampSeconds
         );
     }
 
@@ -122,8 +126,13 @@ public class LimelightVision{
             Math.pow(estimate.avgTagDist, 2) / estimate.tagCount);
     }
 
-    static double fusionTimestamp(double now, double latencySeconds) {
-        return now - latencySeconds;
+    private static boolean isValidCaptureTimestamp(double timestamp, double now) {
+        return Double.isFinite(timestamp) && timestamp > 0.0 && timestamp <= now;
+    }
+
+    static boolean isFreshForReset(double timestamp, double now) {
+        return isValidCaptureTimestamp(timestamp, now)
+            && now - timestamp <= MAX_RESET_FRAME_AGE_SECONDS;
     }
 
     static String invalidPoseReason(PoseEstimate estimate) {
@@ -147,7 +156,8 @@ public class LimelightVision{
         PoseEstimate poseEstimate = LimelightHelpers.getBotPoseEstimate_wpiBlue(this.name);
         if (poseEstimate != null) robotPose2d = poseEstimate.pose;
         String invalidPose = invalidPoseReason(poseEstimate);
-        boolean reset = invalidPose == null;
+        boolean reset = invalidPose == null
+            && isFreshForReset(poseEstimate.timestampSeconds, Timer.getFPGATimestamp());
         if (reset) {
             drivebase.resetOdometry(robotPose2d);
             posePublisher.set(robotPose2d);

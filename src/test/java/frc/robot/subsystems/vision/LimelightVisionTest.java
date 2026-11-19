@@ -77,19 +77,6 @@ class LimelightVisionTest {
         }
     }
 
-    @Test void latestEstimateCanBeReusedAndNoFrameAgeOrDistanceFilterIsApplied() {
-        PoseEstimate frame = frame();
-        frame.avgTagDist = 9;
-        frame.timestampSeconds = 1;
-        assertEquals("Ready", check(frame));
-        assertEquals("Ready", check(frame));
-        frame.timestampSeconds = 100;
-        assertEquals("Ready", check(frame));
-        // Glendale does not require per-tag distance details or independently check tag count.
-        frame.tagCount = 0;
-        assertEquals("Ready", check(frame));
-    }
-
     @Test void xyTrustMatchesGlendaleDistanceSquaredPerTagWithFloor() {
         assertEquals(0.05, LimelightConstants.kStdvXYBase);
         assertEquals(0.30, LimelightConstants.kStdvXYFloor);
@@ -102,10 +89,12 @@ class LimelightVisionTest {
         assertEquals(0.015, LimelightVision.xyStdDevScale(frame) * LimelightConstants.kStdvXYBase, 1e-12);
     }
 
-    @Test void integrationUsesCurrentTimeMinusLatencyRatherThanNetworkTimestamp() {
-        PoseEstimate frame = frame();
-        assertEquals(9.98, LimelightVision.fusionTimestamp(10, frame.latency / 1000.0), 1e-12);
-        assertEquals(10.08, LimelightVision.fusionTimestamp(10.1, frame.latency / 1000.0), 1e-12);
+    @Test void resetRequiresARecentCaptureTimestamp() {
+        assertTrue(LimelightVision.isFreshForReset(9.5, 10.0));
+        assertFalse(LimelightVision.isFreshForReset(9.499, 10.0));
+        assertFalse(LimelightVision.isFreshForReset(10.001, 10.0));
+        assertFalse(LimelightVision.isFreshForReset(0.0, 0.25));
+        assertFalse(LimelightVision.isFreshForReset(Double.NaN, 10.0));
     }
 
     @Test void manualResetUsesPoseValidationWithoutTheOdometryJumpLimit() {
