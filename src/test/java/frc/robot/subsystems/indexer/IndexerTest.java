@@ -4,17 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.CommandScheduler;
 import org.junit.jupiter.api.Test;
 
 class IndexerTest {
     @Test
     void floorAndTunnelCommandsReachIndependentOutputs() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
         class FakeIO implements IndexerIO {
             double floorTarget;
             double tunnelTarget;
@@ -51,14 +51,14 @@ class IndexerTest {
             assertEquals(0, io.tunnelTarget);
             indexer.periodic();
             assertEquals(1000 * frc.robot.Constants.IndexerConstants.FLOOR_GEAR_RATIO,
-                SmartDashboard.getNumber("Indexer/FloorMotorTargetRPM", -1));
-            assertEquals(12.5, SmartDashboard.getNumber("Indexer/FloorPositionRotations", -1));
-            assertEquals(12.4, SmartDashboard.getNumber("Indexer/FloorSecondaryPositionRotations", -1));
-            assertEquals(8.25, SmartDashboard.getNumber("Indexer/TunnelPositionRotations", -1));
+                Dashboard.getNumber("Indexer/FloorMotorTargetRPM", -1));
+            assertEquals(12.5, Dashboard.getNumber("Indexer/FloorPositionRotations", -1));
+            assertEquals(12.4, Dashboard.getNumber("Indexer/FloorSecondaryPositionRotations", -1));
+            assertEquals(8.25, Dashboard.getNumber("Indexer/TunnelPositionRotations", -1));
             assertEquals(950 * frc.robot.Constants.IndexerConstants.FLOOR_GEAR_RATIO,
-                SmartDashboard.getNumber("Indexer/FloorMotorRPM", -1));
-            assertEquals(5, SmartDashboard.getNumber("Indexer/FloorVolts", -1));
-            assertEquals(12, SmartDashboard.getNumber("Indexer/FloorAmps", -1));
+                Dashboard.getNumber("Indexer/FloorMotorRPM", -1));
+            assertEquals(5, Dashboard.getNumber("Indexer/FloorVolts", -1));
+            assertEquals(12, Dashboard.getNumber("Indexer/FloorAmps", -1));
             indexer.stop();
             assertEquals(0, io.floorTarget);
             assertEquals(0, io.tunnelTarget);
@@ -67,7 +67,7 @@ class IndexerTest {
         }
     }
     @Test void sustainedLowSpeedAndHighCurrentDoNotCancelFloorRequest() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
         SimHooks.pauseTiming();
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);

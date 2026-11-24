@@ -8,10 +8,10 @@ import java.util.function.Supplier;
 
 import frc.robot.utility.AlwaysRunCommand;
 
-import edu.wpi.first.networktables.NetworkTable;
-import edu.wpi.first.networktables.NetworkTableEntry;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableEntry;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.command2.CommandScheduler;
 
 /**
  * The `NtValueDisplay` class provides a utility for displaying values on a

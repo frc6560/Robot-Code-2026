@@ -1,7 +1,7 @@
 package frc.robot.subsystems.led;
 
-import edu.wpi.first.wpilibj.AddressableLED;
-import edu.wpi.first.wpilibj.AddressableLEDBuffer;
+import org.wpilib.hardware.led.AddressableLED;
+import org.wpilib.hardware.led.AddressableLEDBuffer;
 
 public class LEDIOAddressable implements LEDIO {
     private final AddressableLED led;
@@ -15,7 +15,7 @@ public class LEDIOAddressable implements LEDIO {
         buffer = new AddressableLEDBuffer(length);
         led.setLength(length);
         led.setData(buffer);
-        led.start();
+
     }
 
     @Override

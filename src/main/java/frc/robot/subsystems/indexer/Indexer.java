@@ -1,7 +1,7 @@
 package frc.robot.subsystems.indexer;
 
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import org.wpilib.command2.SubsystemBase;
+import frc.robot.utility.Dashboard;
 import frc.robot.Constants.IndexerConstants;
 import frc.robot.utility.shooting.FuelShotConfig;
 
@@ -19,24 +19,24 @@ public class Indexer extends SubsystemBase {
     @Override
     public void periodic() {
         io.updateInputs(inputs);
-        double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
-        if (edu.wpi.first.wpilibj.RobotBase.isReal() && now < nextTelemetry) return;
+        double now = org.wpilib.system.Timer.getTimestamp();
+        if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
         nextTelemetry = now + 0.5;
-        SmartDashboard.putNumber("Indexer/FloorPositionRotations", inputs.floorPositionRotations);
-        SmartDashboard.putNumber("Indexer/FloorMotorRPM", inputs.floorRPM * IndexerConstants.FLOOR_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/FloorMotorTargetRPM", floorTargetRPM * IndexerConstants.FLOOR_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/FloorVolts", inputs.floorAppliedVolts);
-        SmartDashboard.putNumber("Indexer/FloorAmps", inputs.floorCurrentAmps);
-        SmartDashboard.putNumber("Indexer/FloorSecondaryPositionRotations", inputs.floorSecondaryPositionRotations);
-        SmartDashboard.putNumber("Indexer/FloorSecondaryMotorRPM", inputs.floorSecondaryRPM * IndexerConstants.FLOOR_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/FloorSecondaryMotorTargetRPM", floorTargetRPM * IndexerConstants.FLOOR_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/FloorSecondaryVolts", inputs.floorSecondaryAppliedVolts);
-        SmartDashboard.putNumber("Indexer/FloorSecondaryAmps", inputs.floorSecondaryCurrentAmps);
-        SmartDashboard.putNumber("Indexer/TunnelPositionRotations", inputs.tunnelPositionRotations);
-        SmartDashboard.putNumber("Indexer/TunnelMotorRPM", inputs.tunnelRPM * IndexerConstants.TUNNEL_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/TunnelMotorTargetRPM", tunnelTargetRPM * IndexerConstants.TUNNEL_GEAR_RATIO);
-        SmartDashboard.putNumber("Indexer/TunnelVolts", inputs.appliedVolts);
-        SmartDashboard.putNumber("Indexer/TunnelStatorAmps", inputs.tunnelCurrentAmps);
+        Dashboard.putNumber("Indexer/FloorPositionRotations", inputs.floorPositionRotations);
+        Dashboard.putNumber("Indexer/FloorMotorRPM", inputs.floorRPM * IndexerConstants.FLOOR_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/FloorMotorTargetRPM", floorTargetRPM * IndexerConstants.FLOOR_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/FloorVolts", inputs.floorAppliedVolts);
+        Dashboard.putNumber("Indexer/FloorAmps", inputs.floorCurrentAmps);
+        Dashboard.putNumber("Indexer/FloorSecondaryPositionRotations", inputs.floorSecondaryPositionRotations);
+        Dashboard.putNumber("Indexer/FloorSecondaryMotorRPM", inputs.floorSecondaryRPM * IndexerConstants.FLOOR_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/FloorSecondaryMotorTargetRPM", floorTargetRPM * IndexerConstants.FLOOR_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/FloorSecondaryVolts", inputs.floorSecondaryAppliedVolts);
+        Dashboard.putNumber("Indexer/FloorSecondaryAmps", inputs.floorSecondaryCurrentAmps);
+        Dashboard.putNumber("Indexer/TunnelPositionRotations", inputs.tunnelPositionRotations);
+        Dashboard.putNumber("Indexer/TunnelMotorRPM", inputs.tunnelRPM * IndexerConstants.TUNNEL_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/TunnelMotorTargetRPM", tunnelTargetRPM * IndexerConstants.TUNNEL_GEAR_RATIO);
+        Dashboard.putNumber("Indexer/TunnelVolts", inputs.appliedVolts);
+        Dashboard.putNumber("Indexer/TunnelStatorAmps", inputs.tunnelCurrentAmps);
     }
 
     public void setFloorRPM(double rpm) {

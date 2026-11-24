@@ -1,14 +1,14 @@
 package frc.robot.simulation;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.PubSubOption;
-import edu.wpi.first.networktables.StructArrayPublisher;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.PubSubOption;
+import org.wpilib.networktables.StructArrayPublisher;
+import frc.robot.utility.Dashboard;
 import frc.robot.Constants.ShotModelConstants;
 import frc.robot.utility.shooting.FuelShotConfig;
 import frc.robot.utility.shooting.LaunchSpeedTuning;
@@ -26,7 +26,7 @@ public final class FuelSimulation implements AutoCloseable {
     private static final double TRANSFER_EFFICIENCY = 0.60;
     private final FuelPhysics physics = new FuelPhysics();
     private final Supplier<Pose2d> robotPose;
-    private final Supplier<ChassisSpeeds> robotVelocity;
+    private final Supplier<ChassisVelocities> robotVelocity;
     private final DoubleSupplier flywheelRPM, tunnelRPM, tunnelRequestedRPM;
     private final BooleanSupplier enabled;
     private final DoubleConsumer removeFlywheelEnergy;
@@ -34,7 +34,7 @@ public final class FuelSimulation implements AutoCloseable {
     private double feedProgress;
 
     public FuelSimulation(NetworkTableInstance nt, Supplier<Pose2d> robotPose,
-            Supplier<ChassisSpeeds> robotVelocity, DoubleSupplier flywheelRPM,
+            Supplier<ChassisVelocities> robotVelocity, DoubleSupplier flywheelRPM,
             DoubleSupplier tunnelRPM, DoubleSupplier tunnelRequestedRPM, BooleanSupplier enabled,
             DoubleConsumer removeFlywheelEnergy) {
         this.robotPose = robotPose;
@@ -47,12 +47,12 @@ public final class FuelSimulation implements AutoCloseable {
         publisher = nt.getStructArrayTopic("/SmartDashboard/Sim/Fuel/Balls", Pose3d.struct)
             .publish(PubSubOption.periodic(0.02));
         publisher.set(new Pose3d[0]);
-        SmartDashboard.putBoolean("Sim/Fuel/InfinitePreload", true);
-        SmartDashboard.putString("Sim/Fuel/Visualization",
+        Dashboard.putBoolean("Sim/Fuel/InfinitePreload", true);
+        Dashboard.putString("Sim/Fuel/Visualization",
             "3D Field: Sim/Fuel/Balls as Game Piece (Fuel); Swerve/Pose as Robot");
-        SmartDashboard.putNumber("Sim/Fuel/WindX MPS", 0);
-        SmartDashboard.putNumber("Sim/Fuel/WindY MPS", 0);
-        SmartDashboard.putNumber("Sim/Fuel/WindZ MPS", 0);
+        Dashboard.putNumber("Sim/Fuel/WindX MPS", 0);
+        Dashboard.putNumber("Sim/Fuel/WindY MPS", 0);
+        Dashboard.putNumber("Sim/Fuel/WindZ MPS", 0);
     }
 
     public FuelPhysics physics() { return physics; }
@@ -60,9 +60,9 @@ public final class FuelSimulation implements AutoCloseable {
     public void update(double dt) {
         if (!Double.isFinite(dt) || dt < 0 || dt > 0.1)
             throw new IllegalArgumentException("Fuel frame duration must be in [0, 0.1] seconds");
-        double windX = SmartDashboard.getNumber("Sim/Fuel/WindX MPS", 0);
-        double windY = SmartDashboard.getNumber("Sim/Fuel/WindY MPS", 0);
-        double windZ = SmartDashboard.getNumber("Sim/Fuel/WindZ MPS", 0);
+        double windX = Dashboard.getNumber("Sim/Fuel/WindX MPS", 0);
+        double windY = Dashboard.getNumber("Sim/Fuel/WindY MPS", 0);
+        double windZ = Dashboard.getNumber("Sim/Fuel/WindZ MPS", 0);
         if (Double.isFinite(windX) && Double.isFinite(windY) && Double.isFinite(windZ))
             physics.setWind(new Translation3d(windX, windY, windZ));
         double rate = feedRate();
@@ -78,10 +78,10 @@ public final class FuelSimulation implements AutoCloseable {
             physics.step(step);
         }
         publisher.set(physics.poses());
-        SmartDashboard.putNumber("Sim/Fuel/Launched", physics.launched());
-        SmartDashboard.putNumber("Sim/Fuel/Scored", physics.scored());
-        SmartDashboard.putNumber("Sim/Fuel/Visible", physics.balls().size());
-        SmartDashboard.putNumber("Sim/Fuel/FeedRate PerSecond", rate);
+        Dashboard.putNumber("Sim/Fuel/Launched", physics.launched());
+        Dashboard.putNumber("Sim/Fuel/Scored", physics.scored());
+        Dashboard.putNumber("Sim/Fuel/Visible", physics.balls().size());
+        Dashboard.putNumber("Sim/Fuel/FeedRate PerSecond", rate);
     }
 
     private double feedRate() {
@@ -96,12 +96,12 @@ public final class FuelSimulation implements AutoCloseable {
 
     private void launch() {
         Pose2d pose = robotPose.get();
-        ChassisSpeeds speeds = robotVelocity.get();
+        ChassisVelocities speeds = robotVelocity.get();
         double rpm = flywheelRPM.getAsDouble();
         if (!Double.isFinite(pose.getX()) || !Double.isFinite(pose.getY())
                 || !Double.isFinite(pose.getRotation().getRadians())
-                || !Double.isFinite(speeds.vxMetersPerSecond) || !Double.isFinite(speeds.vyMetersPerSecond)
-                || !Double.isFinite(speeds.omegaRadiansPerSecond) || !Double.isFinite(rpm)) return;
+                || !Double.isFinite(speeds.vx) || !Double.isFinite(speeds.vy)
+                || !Double.isFinite(speeds.omega) || !Double.isFinite(rpm)) return;
         double yaw = pose.getRotation().getRadians();
         Translation2d offset = new Translation2d(FuelShotConfig.RELEASE_FORWARD_METERS,
             FuelShotConfig.RELEASE_LEFT_METERS).rotateBy(pose.getRotation());
@@ -118,7 +118,7 @@ public final class FuelSimulation implements AutoCloseable {
             exitSpeed * Math.cos(angle) * Math.sin(yaw) + inherited.getY(), exitSpeed * Math.sin(angle));
         // Negative local Y is backspin: omega cross forward velocity points upward.
         Translation3d spin = new Translation3d(backspin * Math.sin(yaw), -backspin * Math.cos(yaw),
-            speeds.omegaRadiansPerSecond);
+            speeds.omega);
         physics.launch(new Translation3d(pose.getX() + offset.getX(), pose.getY() + offset.getY(),
             ShotModelConstants.RELEASE_HEIGHT_METERS), velocity, spin);
         // Charge only launch-relative energy; inherited chassis motion isn't supplied by the wheel.
@@ -127,10 +127,10 @@ public final class FuelSimulation implements AutoCloseable {
     }
 
     /** v_release = v_chassis + omega cross r, transformed from robot to field coordinates. */
-    public static Translation2d releaseVelocity(Pose2d pose, ChassisSpeeds robotSpeeds,
+    public static Translation2d releaseVelocity(Pose2d pose, ChassisVelocities robotSpeeds,
             double forward, double left) {
-        return new Translation2d(robotSpeeds.vxMetersPerSecond - robotSpeeds.omegaRadiansPerSecond * left,
-            robotSpeeds.vyMetersPerSecond + robotSpeeds.omegaRadiansPerSecond * forward)
+        return new Translation2d(robotSpeeds.vx - robotSpeeds.omega * left,
+            robotSpeeds.vy + robotSpeeds.omega * forward)
             .rotateBy(pose.getRotation());
     }
 

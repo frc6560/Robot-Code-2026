@@ -1,9 +1,9 @@
 package frc.robot.simulation;
 
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Translation3d;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Translation3d;
 import frc.robot.Constants.FieldConstants;
 import frc.robot.Constants.ShotModelConstants;
 import frc.robot.utility.shooting.FuelShotConfig;
@@ -31,7 +31,7 @@ public final class FuelPhysics {
     public static final class Ball {
         // Position, linear velocity, angular velocity. Angular velocity is a field-frame vector.
         private final double[] state = new double[9];
-        private Rotation3d rotation = Rotation3d.kZero;
+        private Rotation3d rotation = Rotation3d.ZERO;
         private double age;
 
         private Ball(Translation3d position, Translation3d velocity, Translation3d spin) {
@@ -53,7 +53,7 @@ public final class FuelPhysics {
     private final List<Ball> balls = new ArrayList<>();
     private final double[] a = new double[9], b = new double[9], c = new double[9],
         d = new double[9], temp = new double[9];
-    private Translation3d wind = Translation3d.kZero;
+    private Translation3d wind = Translation3d.ZERO;
     private long launched, scored;
 
     public List<Ball> balls() { return List.copyOf(balls); }

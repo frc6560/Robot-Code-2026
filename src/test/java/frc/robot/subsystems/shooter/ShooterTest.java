@@ -9,9 +9,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.RoboRioSim;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.RoboRioSim;
 import frc.robot.Constants.ShooterConstants;
 
 class ShooterTest {
@@ -20,7 +20,7 @@ class ShooterTest {
 
     @BeforeAll
     static void initializeHal() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
     }
 
     @BeforeEach
@@ -28,7 +28,7 @@ class ShooterTest {
         RoboRioSim.setVInVoltage(12.0);
         DriverStationSim.setDsAttached(true);
         DriverStationSim.setEnabled(true);
-        DriverStationSim.setAutonomous(false);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.notifyNewData();
     }
 
@@ -129,7 +129,7 @@ class ShooterTest {
 
     @Test
     void returnsToIdleAfterShotEvenWhenBatterySags() {
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.notifyNewData();
         Shooter shooter = new Shooter(new ShooterIOSim());
         shooter.setGoal(SHOT_RPM);

@@ -3,9 +3,13 @@ package frc.robot.subsystems.led;
 import java.util.function.BooleanSupplier;
 
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.SubsystemBase;
 
 public class LED extends SubsystemBase {
 
@@ -105,8 +109,8 @@ public class LED extends SubsystemBase {
     }
 
     private RobotPhase resolvePhase() {
-        if (DriverStation.isDisabled()) return RobotPhase.PREGAME;
-        if (DriverStation.isTeleop() || DriverStation.isAutonomous()) return RobotPhase.INGAME;
+        if (RobotState.isDisabled()) return RobotPhase.PREGAME;
+        if (RobotState.isTeleop() || RobotState.isAutonomous()) return RobotPhase.INGAME;
         return RobotPhase.OFF;
     }
 
@@ -161,7 +165,7 @@ public class LED extends SubsystemBase {
     private void renderShootState(int r, int g, int b) {
         if (shootIntent) {
             // Blink when shoot intent is active
-            boolean on = ((int) (Timer.getFPGATimestamp() / BLINK_PERIOD_SEC)) % 2 == 0;
+            boolean on = ((int) (Timer.getTimestamp() / BLINK_PERIOD_SEC)) % 2 == 0;
             if (on) {
                 setSolid(r, g, b);
             } else {
@@ -174,7 +178,7 @@ public class LED extends SubsystemBase {
 
     private void renderPoliceLights() {
         int half = io.getLength() / 2;
-        boolean redLeft = ((int) (Timer.getFPGATimestamp() / BLINK_PERIOD_SEC)) % 2 == 0;
+        boolean redLeft = ((int) (Timer.getTimestamp() / BLINK_PERIOD_SEC)) % 2 == 0;
         for (int i = 0; i < io.getLength(); i++) {
             if (i < half) {
                 io.setRGB(i, redLeft ? 255 : 0, 0, redLeft ? 0: 255);

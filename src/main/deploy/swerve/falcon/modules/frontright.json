@@ -1,17 +1,12 @@
 {
   "drive": {
-    "type": "krakenx60",
+    "type": "talonfx_krakenx60",
     "id": 1,
     "canbus": "rio"
   },
   "angle": {
-    "type": "krakenx44",
+    "type": "talonfx_krakenx44",
     "id": 3,
-    "canbus": "rio"
-  },
-  "encoder": {
-    "type": "cancoder",
-    "id": 2,
     "canbus": "rio"
   },
   "inverted": {
@@ -23,5 +18,10 @@
     "front": 10.875,
     "left": -10.875
   },
-  "absoluteEncoderInverted": false
+  "absoluteEncoderInverted": false,
+  "absoluteEncoder": {
+    "type": "cancoder_can",
+    "id": 2,
+    "canbus": "rio"
+  }
 }

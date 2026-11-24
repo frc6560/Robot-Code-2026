@@ -70,7 +70,7 @@ public final class RobotProfile {
 
     /** Always returns a valid profile. Probes the source-tree path first, then the robot's
      *  deploy directory. The deploy-directory lookup is done reflectively — referencing
-     *  {@code edu.wpi.first.wpilibj.Filesystem} textually would trigger the JNI loader
+     *  {@code org.wpilib.system.Filesystem} textually would trigger the JNI loader
      *  chain and crash the GUI on a laptop. By reflection, the class is only resolved
      *  when we actually call into it (robot-only). */
     private static RobotProfile tryLoad() {

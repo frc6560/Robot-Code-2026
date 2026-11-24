@@ -2,17 +2,17 @@ package frc.robot.simulation;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.networktables.NetworkTableInstance;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class FuelSimulationTest {
-    @BeforeAll static void hal() { assertTrue(HAL.initialize(500, 0)); }
+    @BeforeAll static void hal() { assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting(); }
 
     @Test void actualFeederGatesLaunchAndPublishesPoseArrayWithUnlimitedPreload() {
         double[] rpm = {3000, 0, 0}, energy = {0};
@@ -20,8 +20,8 @@ class FuelSimulationTest {
         try (var nt = NetworkTableInstance.create();
                 var subscriber = nt.getStructArrayTopic("/SmartDashboard/Sim/Fuel/Balls", Pose3d.struct)
                     .subscribe(new Pose3d[0]);
-                var sim = new FuelSimulation(nt, () -> new Pose2d(7, 1, Rotation2d.kZero),
-                    ChassisSpeeds::new, () -> rpm[0], () -> rpm[1], () -> rpm[2], () -> enabled[0],
+                var sim = new FuelSimulation(nt, () -> new Pose2d(7, 1, Rotation2d.ZERO),
+                    ChassisVelocities::new, () -> rpm[0], () -> rpm[1], () -> rpm[2], () -> enabled[0],
                     joules -> energy[0] += joules)) {
             for (int i = 0; i < 50; i++) sim.update(0.02);
             assertEquals(0, sim.physics().launched());
@@ -52,7 +52,7 @@ class FuelSimulationTest {
 
     @Test void chassisTranslationAndAngularVelocityAreIncludedAtRelease() {
         var velocity = FuelSimulation.releaseVelocity(new Pose2d(0, 0, Rotation2d.fromDegrees(90)),
-            new ChassisSpeeds(2, 3, 4), 0.5, 0.25);
+            new ChassisVelocities(2, 3, 4), 0.5, 0.25);
         assertEquals(-5, velocity.getX(), 1e-9);
         assertEquals(1, velocity.getY(), 1e-9);
     }

@@ -1,7 +1,7 @@
 package frc.robot.utility;
 
 import static org.junit.jupiter.api.Assertions.*;
-import edu.wpi.first.networktables.NetworkTableInstance;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.junit.jupiter.api.Test;
 
 class LimelightPoseParsingTest {

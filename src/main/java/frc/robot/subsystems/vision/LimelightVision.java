@@ -1,16 +1,16 @@
 package frc.robot.subsystems.vision;
 
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StructPublisher;
-import edu.wpi.first.networktables.PubSubOption;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.util.Units;
+import org.wpilib.system.Timer;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StructPublisher;
+import org.wpilib.networktables.PubSubOption;
 import frc.robot.Constants.FieldConstants;
 import frc.robot.Constants.LimelightConstants;
 import frc.robot.subsystems.swervedrive.SwerveSubsystem;
@@ -66,7 +66,7 @@ public class LimelightVision{
     public void updateLimelightEstimate(PoseEstimate poseEstimate){
         measurementAccepted = false;
 
-        double now = Timer.getFPGATimestamp();
+        double now = Timer.getTimestamp();
         if (poseEstimate == null || !isValidCaptureTimestamp(poseEstimate.timestampSeconds, now)
                 || poseEstimate.timestampSeconds <= lastProcessedCaptureTimestamp) {
             return;
@@ -84,7 +84,7 @@ public class LimelightVision{
         }
 
         String status = rejectionReason(poseEstimate, drivebase.getPose(),
-            drivebase.getRobotVelocity().omegaRadiansPerSecond);
+            drivebase.getRobotVelocity().omega);
         measurementAccepted = status.equals("Ready");
 
 
@@ -137,14 +137,14 @@ public class LimelightVision{
 
     static String invalidPoseReason(PoseEstimate estimate) {
         if (estimate == null) return "No pose received";
-        if (estimate.pose == null || estimate.pose.equals(Pose2d.kZero)) return "Null or zero pose";
+        if (estimate.pose == null || estimate.pose.equals(Pose2d.ZERO)) return "Null or zero pose";
 
         double x = estimate.pose.getX();
         double y = estimate.pose.getY();
         if (!Double.isFinite(x) || !Double.isFinite(y)) return "Non-finite position";
 
-        double nearestX = MathUtil.clamp(x, 0.0, FieldConstants.FIELD_LENGTH);
-        double nearestY = MathUtil.clamp(y, 0.0, FieldConstants.FIELD_WIDTH);
+        double nearestX = Math.clamp(x, 0.0, FieldConstants.FIELD_LENGTH);
+        double nearestY = Math.clamp(y, 0.0, FieldConstants.FIELD_WIDTH);
         if (Math.hypot(x - nearestX, y - nearestY) > FIELD_MARGIN_METERS) {
             return "Pose more than 1 m outside field bounds";
         }
@@ -157,7 +157,7 @@ public class LimelightVision{
         if (poseEstimate != null) robotPose2d = poseEstimate.pose;
         String invalidPose = invalidPoseReason(poseEstimate);
         boolean reset = invalidPose == null
-            && isFreshForReset(poseEstimate.timestampSeconds, Timer.getFPGATimestamp());
+            && isFreshForReset(poseEstimate.timestampSeconds, Timer.getTimestamp());
         if (reset) {
             drivebase.resetOdometry(robotPose2d);
             posePublisher.set(robotPose2d);
@@ -172,7 +172,7 @@ public class LimelightVision{
         // Pipe real yaw rate so MegaTag2 can compensate for rotation-during-exposure.
         // Passing 0 with a spinning robot causes MT2 to solve against a stale heading.
         double yawRateDegPerSec = Units.radiansToDegrees(
-            drivebase.getRobotVelocity().omegaRadiansPerSecond);
+            drivebase.getRobotVelocity().omega);
         LimelightHelpers.SetRobotOrientation(
             this.name,
             robotRotation.getDegrees(), yawRateDegPerSec,

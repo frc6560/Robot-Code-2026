@@ -33,15 +33,15 @@ class HardwareConfigurationTest {
         ObjectMapper mapper = new ObjectMapper();
         Path root = Path.of("src/main/deploy/swerve/falcon");
         JsonNode swerve = mapper.readTree(root.resolve("swervedrive.json").toFile());
-        JsonNode imu = swerve.get("imu");
+        JsonNode imu = swerve.get("gyro");
         add(imu.get("canbus").asText(), imu.get("type").asText(), imu.get("id").asInt());
         for (JsonNode name : swerve.get("modules")) {
             JsonNode module = mapper.readTree(root.resolve("modules").resolve(name.asText()).toFile());
-            for (String component : new String[] {"drive", "angle", "encoder"}) {
+            for (String component : new String[] {"drive", "angle", "absoluteEncoder"}) {
                 JsonNode device = module.get(component);
                 String type = device.get("type").asText();
                 // X44 and X60 both use the Talon FX device type on CAN.
-                if (type.startsWith("kraken") || type.equals("talonfx")) {
+                if (type.startsWith("talonfx_") || type.equals("talonfx")) {
                     type = "talonfx";
                 }
                 add(device.get("canbus").asText(), type, device.get("id").asInt());

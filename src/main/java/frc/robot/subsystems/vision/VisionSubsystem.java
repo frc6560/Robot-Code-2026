@@ -2,7 +2,7 @@ package frc.robot.subsystems.vision;
 
 import java.util.List;
 
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.command2.SubsystemBase;
 
 // TODO: add disabling cameras individually
 // add disabling vision

@@ -1,141 +1,90 @@
 plugins {
-    id "java"
-    id "edu.wpi.first.GradleRIO" version "2026.2.1"
+    id 'java'
+    id 'application'
+    id 'org.wpilib.GradleRIO' version '2027.0.0-alpha-8'
 }
+
+repositories { mavenCentral() }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
-def ROBOT_MAIN_CLASS = "frc.robot.Main"
-
-// Define my targets (RoboRIO) and artifacts (deployable files)
-// This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        roborio(getTargetTypeClass('RoboRIO')) {
-            // Team number is loaded either from the .wpilib/wpilib_preferences.json
-            // or from command line. If not found an exception will be thrown.
-            // You can use getTeamOrDefault(team) instead of getTeamNumber if you
-            // want to store a team number in this file.
-            team = project.frc.getTeamNumber()
-            debug = project.frc.getDebugOrDefault(false)
+        systemcore(getTargetTypeClass('SystemCore')) {
+            team = project.wpilib.getTeamNumber()
+            if (project.hasProperty('robotHost')) {
+                setAddresses(providers.gradleProperty('robotHost').get())
+            } else {
+                useDefaultSystemcoreHostName()
+            }
+            debug = project.wpilib.getDebugOrDefault(false)
 
             artifacts {
-                // First part is artifact name, 2nd is artifact type
-                // getTargetTypeClass is a shortcut to get the class type using a string
-
-                frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
-                    // Use the JVM's default heap sizing, as on the working backup branch.
-                    // Fatal reports go directly to stderr; compiler replay is a separate file-dump setting.
-                    jvmArgs.addAll(['-XX:+ErrorFileToStderr', '-XX:ErrorFile=/dev/stderr',
-                                   '-XX:-DumpReplayDataOnError', '-XX:-HeapDumpOnOutOfMemoryError',
-                                   '-XX:-CreateCoredumpOnCrash'])
+                wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
+                    debugJni = false
                 }
-
-                // Static files artifact
-                frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
+                staticFiles(getArtifactTypeClass('FileTreeArtifact')) {
                     files = project.fileTree('src/main/deploy')
-                    directory = '/home/lvuser/deploy'
-                    // Keep the roboRIO deploy directory synchronized with source so renamed or
-                    // deleted BLine paths cannot survive deployments as stale autonomous files.
-                    deleteOldFiles = true
+                    directory = '/home/systemcore/deploy'
+                    deleteOldFiles = false
                 }
             }
         }
     }
 }
 
-def deployArtifact = deploy.targets.roborio.artifacts.frcJava
-
-// Set to true to use debug for all targets including JNI, which will drastically impact
-// performance.
-wpi.java.debugJni = false
-
-// Set this to true to enable desktop support.
-def includeDesktopSupport = false
-
-// Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
-// Also defines JUnit 5.
 dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
-
-    roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
-    roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
-
-    roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
-    roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
-
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.19.2'
+    implementation 'com.googlecode.json-simple:json-simple:1.1.1'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.1'
     nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
     nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
     simulationDebug wpi.sim.enableDebug()
-
     nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
     nativeRelease wpi.java.vendor.jniRelease(wpi.platforms.desktop)
     simulationRelease wpi.sim.enableRelease()
 
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-
+    systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
+    systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)
+    systemcoreRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.systemcore)
+    systemcoreRelease wpi.java.vendor.jniRelease(wpi.platforms.systemcore)
 }
 
-test {
-    useJUnitPlatform()
-    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+application {
+    mainClass = 'frc.robot.Main'
+    applicationDefaultJvmArgs = [
+        '-Drobot.diagnosticsOnly=' + providers.gradleProperty('diagnosticsOnly').getOrElse('true'),
+        '-Drobot.driveCanBus=' + providers.gradleProperty('driveCanBus').getOrElse(''),
+        '-Drobot.scanAll=' + providers.gradleProperty('scanAll').getOrElse('true')
+    ]
+}
+deploy.targets.systemcore.artifacts.wpilibJava.configureApplication(application)
+// The 2027 deploy artifact has its own JVM argument list; application defaults are desktop-only.
+deploy.targets.systemcore.artifacts.wpilibJava.jvmArgs.addAll(application.applicationDefaultJvmArgs)
+wpi.java.configureApplication(application)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
 
-// Simulation configuration (e.g. environment variables).
-wpi.sim.addGui().defaultEnabled = !project.hasProperty("headless")
+test { useJUnitPlatform() }
+wpi.java.configureTestTasks(test)
+wpi.sim.addGui().defaultEnabled = !project.hasProperty('headless')
 wpi.sim.addDriverstation()
 
-// Identify the deployed artifact; JVM options are in robotCommand, not inside the JAR.
-def robotRevision = providers.exec {
-    commandLine 'git', 'rev-parse', '--short=12', 'HEAD'
-}.standardOutput.asText.get().trim()
-def robotWorktreeChanges = providers.exec {
-    commandLine 'git', 'status', '--porcelain', '--untracked-files=no'
-}.standardOutput.asText.get().trim()
-def robotBuildIdentity = robotRevision + (robotWorktreeChanges.isEmpty() ? '' : '-dirty')
-
-// Setting up my Jar File. In this case, adding all libraries into the main jar ('fat jar')
-// in order to make them all available at runtime. Also adding the manifest so WPILib
-// knows where to look for our Robot Class.
-jar {
-    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
-    from('src') { into 'backup/src' }
-    from('vendordeps') { into 'backup/vendordeps' }
-    from('build.gradle') { into 'backup' }
-    manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
-    manifest.attributes('Implementation-Version': robotBuildIdentity)
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
-}
-
-// Configure jar and deploy tasks
-deployArtifact.jarTask = jar
-wpi.java.configureExecutableTasks(jar)
-wpi.java.configureTestTasks(test)
-
-// Configure string concat to always inline compile
-tasks.withType(JavaCompile) {
-    options.encoding = 'UTF-8'
-    options.compilerArgs.add '-XDstringConcat=inline'
-}
-
 tasks.register('runPathGui', JavaExec) {
-    group = "application"
-    description = "Run Pathing GUI"
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'frc.robot.utility.Pathing.gui.PathGuiMain'
     workingDir = projectDir
 }
-
-// Offline generation only; the roboRIO loads the committed table.
 tasks.register('generateShotTable', JavaExec) {
-    group = 'application'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'frc.robot.utility.shooting.PrecomputedShots'
     workingDir = projectDir

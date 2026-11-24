@@ -4,16 +4,24 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.TimedRobot;
-import edu.wpi.first.wpilibj.DataLogManager;
+import org.wpilib.driverstation.DriverStation;
+
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.framework.TimedRobot;
+import org.wpilib.system.DataLogManager;
 import com.ctre.phoenix6.SignalLogger;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.Constants.LimelightConstants;
-import frc.robot.simulation.RebuiltArena;
-import swervelib.simulation.ironmaple.simulation.SimulatedArena;
+import frc.robot.diagnostics.MotorInventory;
+import frc.robot.utility.Dashboard;
+import org.wpilib.driverstation.DriverStationDisplay;
+
 import frc.robot.utility.LimelightHelpers;
 
 /**
@@ -30,6 +38,11 @@ public class Robot extends TimedRobot
   private RobotContainer m_robotContainer;
 
   private Timer disabledTimer;
+  private final boolean diagnosticsOnly = isReal()
+      && Boolean.parseBoolean(System.getProperty("robot.diagnosticsOnly", "true"));
+  private MotorInventory inventory;
+  private long heartbeat;
+  private double nextHeartbeat;
   public Robot()
   {
     // Disable vendor file recording before constructing hardware.
@@ -37,35 +50,18 @@ public class Robot extends TimedRobot
     SignalLogger.stop();
     DataLogManager.stop();
     instance = this;
+    disabledTimer = new Timer();
+    if (diagnosticsOnly) inventory = new MotorInventory();
+    else m_robotContainer = new RobotContainer();
+    System.out.println("ROBOT-CODE-2026 / SYSTEMCORE 2027: "
+        + (diagnosticsOnly ? "READ-ONLY PREFLIGHT" : "FULL ROBOT CONTROLS"));
+    Dashboard.putString("Systemcore/Program", "Full Robot-Code-2026 project, WPILib 2027 alpha8");
+    Dashboard.putBoolean("Systemcore/DiagnosticsOnly", diagnosticsOnly);
   }
 
   public static Robot getInstance()
   {
     return instance;
-  }
-
-  /**
-   * This function is run when the robot is first started up and should be used for any initialization code.
-   */
-  @Override
-  public void robotInit()
-  {
-    if (isSimulation()) {
-      SimulatedArena.overrideInstance(new RebuiltArena());
-    }
-
-    // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
-    // autonomous chooser on the dashboard.
-    m_robotContainer = new RobotContainer();
-
-    // Create a timer to disable motor brake a few seconds after disable.  This will let the robot stop
-    // immediately when disabled, but then also let it be pushed more
-    disabledTimer = new Timer();
-
-    if (isSimulation())
-    {
-      DriverStation.silenceJoystickConnectionWarning(true);
-    }
   }
 
   /**
@@ -82,6 +78,20 @@ public class Robot extends TimedRobot
     // commands, running already-scheduled commands, removing finished or interrupted commands,
     // and running subsystem periodic() methods.  This must be called from the robot's periodic
     // block in order for anything in the Command-based framework to work.
+    heartbeat++;
+    double now = Timer.getTimestamp();
+    if (inventory != null) inventory.periodic();
+    if (now >= nextHeartbeat) {
+      nextHeartbeat = now + 1;
+      Dashboard.putNumber("Systemcore/Heartbeat", heartbeat);
+      Dashboard.putNumber("Systemcore/UptimeSeconds", now);
+      Dashboard.putBoolean("Systemcore/DriverStationAttached", org.wpilib.driverstation.RobotState.isDSAttached());
+      DriverStationDisplay.addData("Program", diagnosticsOnly ? "READ-ONLY PREFLIGHT" : "FULL ROBOT CONTROLS");
+      DriverStationDisplay.addData("Heartbeat", heartbeat);
+      DriverStationDisplay.updateLines();
+      Dashboard.update();
+    }
+    if (m_robotContainer == null) return;
     frc.robot.utility.shooting.LaunchSpeedTuning.update();
     CommandScheduler.getInstance().run();
     m_robotContainer.updateShotDashboard();
@@ -100,6 +110,7 @@ public class Robot extends TimedRobot
   @Override
   public void disabledPeriodic()
   {
+    if (m_robotContainer == null) return;
     if (disabledTimer.hasElapsed(Constants.DrivebaseConstants.WHEEL_LOCK_TIME))
     {
       disabledTimer.stop();
@@ -116,6 +127,7 @@ public class Robot extends TimedRobot
   @Override
   public void autonomousInit()
   {
+    if (m_robotContainer == null) return;
     m_robotContainer.disablePitCoastMode();
 
     for(String limelightName : LimelightConstants.LIMELIGHT_NAMES){
@@ -141,6 +153,7 @@ public class Robot extends TimedRobot
   @Override
   public void teleopInit()
   {
+    if (m_robotContainer == null) return;
     m_robotContainer.disablePitCoastMode();
     if (m_autonomousCommand != null)
     {
@@ -164,7 +177,7 @@ public class Robot extends TimedRobot
   }
 
   @Override
-  public void testInit()
+  public void utilityInit()
   {
     // Cancels all running commands at the start of test mode.
     CommandScheduler.getInstance().cancelAll();
@@ -174,7 +187,7 @@ public class Robot extends TimedRobot
    * This function is called periodically during test mode.
    */
   @Override
-  public void testPeriodic()
+  public void utilityPeriodic()
   {
   }
 
@@ -189,6 +202,6 @@ public class Robot extends TimedRobot
   @Override
   public void simulationPeriodic()
   {
-    m_robotContainer.simulationPeriodic(getPeriod());
+    if (m_robotContainer != null) m_robotContainer.simulationPeriodic(DEFAULT_PERIOD);
   }
 }

@@ -5,29 +5,31 @@ import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
 import frc.robot.utility.StartupCurrentLimit;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.math.MathUtil;
+import org.wpilib.math.util.MathUtil;
 import frc.robot.Constants.IntakeConstants;
 
 /** Motion Magic rack positioning and two independently velocity-controlled rollers. */
 public class IntakeIOTalonFX implements IntakeIO {
     private final CANBus canBus = new CANBus(IntakeConstants.CAN_BUS);
     private final CurrentLimitsConfigs runtimeCurrentLimits = deployCurrentLimits(IntakeConstants.DEPLOY_STATOR_CURRENT_LIMIT);
-    private final TalonFX motor = new TalonFX(IntakeConstants.DEPLOY_MOTOR_ID,
-        canBus);
+    private final TalonFX motor = new TalonFX(IntakeConstants.DEPLOY_MOTOR_ID, canBus);
     private final MotionMagicVoltage request = new MotionMagicVoltage(0).withSlot(0);
-    private final TalonFX leftRoller = new TalonFX(IntakeConstants.LEFT_ROLLER_MOTOR_ID,
-        canBus);
-    private final TalonFX rightRoller = new TalonFX(IntakeConstants.RIGHT_ROLLER_MOTOR_ID,
-        canBus);
+    private final TalonFX leftRoller = new TalonFX(IntakeConstants.LEFT_ROLLER_MOTOR_ID, canBus);
+    private final TalonFX rightRoller = new TalonFX(IntakeConstants.RIGHT_ROLLER_MOTOR_ID, canBus);
     private final VelocityVoltage leftRollerRequest = new VelocityVoltage(0).withSlot(0);
     private final VelocityVoltage rightRollerRequest = new VelocityVoltage(0).withSlot(0);
     private final StatusCode leftRollerConfigurationStatus;
@@ -81,7 +83,7 @@ public class IntakeIOTalonFX implements IntakeIO {
         configurationStatus = status;
         deployLimit = new StartupCurrentLimit(IntakeConstants.DEPLOY_STATOR_CURRENT_LIMIT,
             IntakeConstants.DEPLOY_STARTUP_STATOR_CURRENT_LIMIT, IntakeConstants.DEPLOY_STARTUP_SECONDS,
-            Timer::getFPGATimestamp,
+            Timer::getTimestamp,
             amps -> {
                 updateDeployCurrentLimits(runtimeCurrentLimits, amps);
                 return motor.getConfigurator().apply(runtimeCurrentLimits,
@@ -165,7 +167,7 @@ public class IntakeIOTalonFX implements IntakeIO {
             homed = false;
         }
         rackFeedbackFresh = fresh && motor.isConnected();
-        deployLimit.update(DriverStation.isEnabled() && !stopped && homed && rackFeedbackFresh,
+        deployLimit.update(RobotState.isEnabled() && !stopped && homed && rackFeedbackFresh,
             false, forceRetracting || forceExtending || rackNeedsMotion());
         inputs.deployStatorLimitAmps = deployLimit.appliedAmps();
         inputs.deployCurrentLimitOK = configurationStatus.isOK() && deployLimit.confirmed();
@@ -209,13 +211,13 @@ public class IntakeIOTalonFX implements IntakeIO {
     @Override
     public void setDeployPosition(double rotations) {
         if (homed && configurationStatus.isOK() && Double.isFinite(rotations)) {
-            double commandedTarget = MathUtil.clamp(rotations,
+            double commandedTarget = Math.clamp(rotations,
                 IntakeConstants.RETRACTED_POSITION_ROTATIONS, IntakeConstants.EXTENDED_POSITION_ROTATIONS);
             boolean newMove = forceRetracting || forceExtending || !Double.isFinite(requestedRackPosition)
                 || requestedRackPosition != commandedTarget;
             forceRetracting = forceExtending = false;
             requestedRackPosition = commandedTarget;
-            if (!deployLimit.update(DriverStation.isEnabled() && rackFeedbackFresh, newMove, rackNeedsMotion())) {
+            if (!deployLimit.update(RobotState.isEnabled() && rackFeedbackFresh, newMove, rackNeedsMotion())) {
                 return;
             }
             StatusCode control = motor.setControl(request.withPosition(commandedTarget));
@@ -240,7 +242,7 @@ public class IntakeIOTalonFX implements IntakeIO {
     }
 
     private void forceMove(boolean extending) {
-        if (!DriverStation.isEnabled() || !homed || !rackFeedbackFresh || !configurationStatus.isOK()) {
+        if (!RobotState.isEnabled() || !homed || !rackFeedbackFresh || !configurationStatus.isOK()) {
             stop();
             return;
         }
@@ -282,6 +284,6 @@ public class IntakeIOTalonFX implements IntakeIO {
 
     @Override
     public void setCoastMode(boolean coast) {
-        motor.setNeutralMode(coast ? NeutralModeValue.Coast : NeutralModeValue.Brake);
+        motor.configNeutralMode(coast ? NeutralModeValue.Coast : NeutralModeValue.Brake);
     }
 }
