@@ -45,6 +45,22 @@ class ShooterTest {
         }
     }
 
+    @Test void launchedBallRemovesEnergyFromActualFlywheelAndControllerRecovers() {
+        var io = new ShooterIOSim();
+        var shooter = new Shooter(io);
+        shooter.setGoal(SHOT_RPM);
+        step(shooter, 250);
+        double before = io.getRPM();
+        io.removeEnergy(8.0);
+        double after = io.getRPM();
+        assertTrue(after < before - 10);
+        double radiansPerRPM = 2 * Math.PI / 60;
+        assertEquals(8.0, 0.5 * ShooterConstants.FLYWHEEL_MOI * radiansPerRPM * radiansPerRPM
+            * (before*before - after*after), 1e-9);
+        step(shooter, 150);
+        assertTrue(shooter.withinTolerance(ShooterConstants.FLYWHEEL_RPM_TOLERANCE));
+    }
+
     @Test
     void setpointIsRateLimitedAndMeasuredSpeedFollowsIt() {
         Shooter shooter = new Shooter(new ShooterIOSim());

@@ -23,6 +23,20 @@ public class ShooterIOSim implements ShooterIO {
         );
     }
 
+    /** A launched ball draws translation/spin energy from the actual simulated wheel. */
+    public void removeEnergy(double joules) {
+        if (!Double.isFinite(joules) || joules < 0)
+            throw new IllegalArgumentException("Shot energy must be finite and nonnegative");
+        double speed = flywheelSim.getAngularVelocityRadPerSec();
+        double remaining = Math.max(0, speed * speed - 2 * joules / ShooterConstants.FLYWHEEL_MOI);
+        flywheelSim.setAngularVelocity(Math.copySign(Math.sqrt(remaining), speed));
+    }
+
+    /** Immediate plant state, including any ball strike since the last subsystem input sample. */
+    public double getRPM() {
+        return flywheelSim.getAngularVelocityRadPerSec() * 60.0 / (2.0 * Math.PI);
+    }
+
     @Override
     public void updateInputs(ShooterIOInputs inputs) {
         flywheelSim.setInputVoltage(appliedVolts);

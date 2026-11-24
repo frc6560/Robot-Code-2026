@@ -13,7 +13,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.Constants.LimelightConstants;
 import frc.robot.simulation.RebuiltArena;
-import frc.robot.subsystems.shooter.FlywheelVisualizer;
 import swervelib.simulation.ironmaple.simulation.SimulatedArena;
 import frc.robot.utility.LimelightHelpers;
 
@@ -29,9 +28,6 @@ public class Robot extends TimedRobot
   private        Command m_autonomousCommand;
 
   private RobotContainer m_robotContainer;
-
-  /** Simulation-only spinning-wheel view of the flywheel, for AdvantageScope. */
-  private FlywheelVisualizer flywheelVisualizer;
 
   private Timer disabledTimer;
   public Robot()
@@ -188,12 +184,11 @@ public class Robot extends TimedRobot
   @Override
   public void simulationInit()
   {
-    flywheelVisualizer = new FlywheelVisualizer();
   }
 
   @Override
   public void simulationPeriodic()
   {
-    flywheelVisualizer.update(getPeriod());
+    m_robotContainer.simulationPeriodic(getPeriod());
   }
 }

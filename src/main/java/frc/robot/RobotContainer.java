@@ -41,6 +41,7 @@ import frc.robot.subsystems.led.LEDIOSim;
 import frc.robot.subsystems.swervedrive.SwerveSubsystem;
 import frc.robot.subsystems.vision.LimelightVision;
 import frc.robot.subsystems.vision.VisionSubsystem;
+import frc.robot.simulation.FuelSimulation;
 
 
 public class RobotContainer {
@@ -62,6 +63,7 @@ public class RobotContainer {
     private final Intake intake;
     private final Indexer indexer;
     private final LED led;
+    private final FuelSimulation fuelSimulation;
 
     private FuelShootCommand shotCommand;
     private Command shotWithIntake;
@@ -93,13 +95,19 @@ public class RobotContainer {
           : new IndexerIOSim());
 
       if (Robot.isReal()) {
+        fuelSimulation = null;
         shooter = new Shooter(new ShooterIOTalonFX(), this::inOwnAllianceZone);
 
 
         intake = new Intake(new IntakeIOTalonFX());
         led = new LED(new LEDIOAddressable(3, 65), this::isShootingScheduled, this::isShotReady);
       } else {
-          shooter = new Shooter(new ShooterIOSim(), this::inOwnAllianceZone);
+          ShooterIOSim shooterIO = new ShooterIOSim();
+          shooter = new Shooter(shooterIO, this::inOwnAllianceZone);
+          fuelSimulation = new FuelSimulation(edu.wpi.first.networktables.NetworkTableInstance.getDefault(),
+              drivebase::getPose, drivebase::getRobotVelocity, shooterIO::getRPM,
+              indexer::getTunnelRPM, indexer::getTunnelTargetRPM, DriverStation::isEnabled,
+              shooterIO::removeEnergy);
 
 
           intake = new Intake(new IntakeIOSim());
@@ -443,6 +451,10 @@ public class RobotContainer {
 
     public SwerveSubsystem getDrivebase() {
       return drivebase;
+    }
+
+    public void simulationPeriodic(double dtSeconds) {
+      if (fuelSimulation != null) fuelSimulation.update(dtSeconds);
     }
 
     public AutoModeChooser getAutoChooser() {
