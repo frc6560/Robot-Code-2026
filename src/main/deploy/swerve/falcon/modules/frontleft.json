@@ -2,12 +2,12 @@
   "drive": {
     "type": "talonfx_krakenx60",
     "id": 4,
-    "canbus": "rio"
+    "canbus": "Canivore"
   },
   "angle": {
     "type": "talonfx_krakenx44",
     "id": 6,
-    "canbus": "rio"
+    "canbus": "Canivore"
   },
   "inverted": {
     "drive": false,
@@ -22,6 +22,6 @@
   "absoluteEncoder": {
     "type": "cancoder_can",
     "id": 5,
-    "canbus": "rio"
+    "canbus": "Canivore"
   }
 }

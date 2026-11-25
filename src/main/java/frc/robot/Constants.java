@@ -30,6 +30,8 @@ public final class Constants {
       Units.degreesToRadians(BLineConstants.GLOBAL_MAX_ANGULAR_ACCELERATION_DEG_PER_SEC2);
 
   public static final class DrivebaseConstants {
+    // Confirmed wiring: drivetrain motors, CANcoders, and Pigeon share the USB CANivore.
+    public static final String CAN_BUS = "Canivore";
     // Hold time on motor brakes when disabled
     
     public static final double WHEEL_LOCK_TIME = 10; // seconds

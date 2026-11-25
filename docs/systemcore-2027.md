@@ -93,7 +93,7 @@ Status meanings:
 | `ONLINE` | Firmware and supply-voltage signals are valid, with supply data no older than two seconds |
 | `NO_RESPONSE` | Three consecutive polls failed on an available bus; check ID, power, wiring, firmware, and bus choice |
 | `BUS_UNAVAILABLE` | The bus itself failed; do not attribute that failure to an individual motor |
-| `BUS_NOT_MAPPED` | The old roboRIO drivetrain bus has no explicit Pi bus mapping and was not polled |
+| `BUS_NOT_MAPPED` | The drivetrain bus was explicitly set empty and was not polled; default is Canivore |
 
 Zero measured voltage alone does not mark a controller offline. The report separately publishes
 Phoenix status, firmware, measured supply voltage, and time since the last valid response.
@@ -122,7 +122,8 @@ ID or bind ID 26 to the rack until its physical identity is confirmed.
 
 ## Drivetrain bus and full controls
 
-The original drivetrain is configured on `rio`, a separate bus from `Canivore`:
+The drivetrain has now been physically moved to `Canivore`. All eight swerve motors, four CANcoders,
+and Pigeon2 default to the same `Canivore` bus as the mechanisms:
 
 | Module | Drive TalonFX | Steering TalonFX | CANcoder | Offset (degrees) |
 | --- | ---: | ---: | ---: | ---: |
@@ -131,25 +132,24 @@ The original drivetrain is configured on `rio`, a separate bus from `Canivore`:
 | Back left | 7 | 9 | 8 | 135.879 |
 | Back right | 10 | 12 | 12 | 164.531 |
 
-Pigeon2 ID 14 is on that same old `rio` bus. A TalonFX and CANcoder sharing numeric ID 12 is
+Pigeon2 ID 14 is also configured on `Canivore`. A TalonFX and CANcoder sharing numeric ID 12 is
 valid because they use different device types.
 
-A bare Pi and a USB CANivore do not expose the roboRIO's physical CAN port. Seeing eight
-mechanism controllers through the CANivore does not establish the status of the eight drivetrain
-motors, four CANcoders, or Pigeon. Inventory leaves that bus unmapped by default.
+The user's Tuner screenshot shows all eight expected drivetrain motors and all four expected
+CANcoders responding on `Canivore`, with the Pigeon2 ID 14 card also visible. This is evidence of
+presence at the screenshot's capture time, not a continuous health check. Mechanism devices are
+not shown in that screenshot, so it does not establish their current presence.
 
-Once the actual drivetrain bus is known, inventory supports an explicit mapping:
+Inventory now polls all expected drivetrain devices automatically; no `-PdriveCanBus` is needed.
+The existing property remains available to explicitly select another confirmed bus:
 
 ```sh
-./gradlew deploy -ProbotHost=10.65.60.200 -PdriveCanBus=ACTUAL_BUS_NAME
+./gradlew deploy -ProbotHost=10.65.60.200 -PdriveCanBus=Canivore
 ```
 
-Replace `ACTUAL_BUS_NAME` with the confirmed bus name. This polls the expected drivetrain devices
-on that bus as well. Do not use `Canivore` just because that is the only currently visible bus.
-
-Full controls are selected with `-PdiagnosticsOnly=false` and the same explicit bus mapping.
+Full controls are selected with `-PdiagnosticsOnly=false`; `Canivore` is now the default bus.
 They retain the original command bindings and autonomous routines, but are **not ready for
-physical driving** until the 2027 swerve gains are retuned. Startup rejects missing bus mapping
+physical driving** until the 2027 swerve gains are retuned. Startup rejects an explicitly empty bus name
 and a zero steering proportional gain before constructing drivetrain hardware.
 
 The old PID/feedforward units changed in the YAGSL/YAMS rewrite. The real-hardware
@@ -176,3 +176,24 @@ heading/velocity compensation and unused characterization helper methods were re
   Tests explicitly simulate the new framework's program-start notification before checking robot modes.
 - Default preflight does not construct the full mechanism I/O, so no saved controller configuration
   or follower arrangement is overwritten during hardware discovery.
+
+## Firmware error observed in the supplied logs
+
+The supplied log contains `CANivore test started: bus=*, TalonFX ID=15`. That is the earlier
+single-motor test application, rather than the full-project inventory banner above. It reports a
+working CANivore network, TalonFX 15 voltage around 12.2 V, and repeated `Firmware Too Old`
+errors. These are separate facts: communication and some status signals work, while the firmware
+is incompatible with the running Phoenix API.
+
+Phoenix `26.70.0-alpha-2` requires **26.70.x device firmware**. The screenshot's 26.1.x and 26.3.x
+firmware versions do not meet that requirement. Use Phoenix Tuner X Preview to install the
+matching 26.70.x firmware for each device type, including the CANivore, TalonFX controllers,
+CANcoders, and Pigeon2, then restart the robot application as the error requests. Firmware updates
+have not been performed by this code change. A green encoder card does not prove compatibility
+with the robot's installed API.
+
+Official compatibility requirements:
+https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md
+
+CTRE release notes:
+https://api.ctr-electronics.com/changelog.html

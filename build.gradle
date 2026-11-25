@@ -61,7 +61,7 @@ application {
     mainClass = 'frc.robot.Main'
     applicationDefaultJvmArgs = [
         '-Drobot.diagnosticsOnly=' + providers.gradleProperty('diagnosticsOnly').getOrElse('true'),
-        '-Drobot.driveCanBus=' + providers.gradleProperty('driveCanBus').getOrElse(''),
+        '-Drobot.driveCanBus=' + providers.gradleProperty('driveCanBus').getOrElse('Canivore'),
         '-Drobot.scanAll=' + providers.gradleProperty('scanAll').getOrElse('true')
     ]
 }

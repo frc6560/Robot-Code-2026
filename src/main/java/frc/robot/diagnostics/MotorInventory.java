@@ -35,7 +35,7 @@ public final class MotorInventory implements AutoCloseable {
   }
   private final List<Probe> probes = new ArrayList<>();
   private final Map<String, CANBus> buses = new LinkedHashMap<>();
-  private final String driveBus = System.getProperty("robot.driveCanBus", "");
+  private final String driveBus = System.getProperty("robot.driveCanBus", Constants.DrivebaseConstants.CAN_BUS);
   private int cursor;
   private double nextProbe;
   private double nextReport;
@@ -50,7 +50,7 @@ public final class MotorInventory implements AutoCloseable {
     talon("Intake left roller", Constants.IntakeConstants.LEFT_ROLLER_MOTOR_ID, Constants.IntakeConstants.CAN_BUS);
     talon("Intake right roller", Constants.IntakeConstants.RIGHT_ROLLER_MOTOR_ID, Constants.IntakeConstants.CAN_BUS);
     if (driveBus.isBlank()) {
-      Dashboard.putString("Systemcore/Swerve", "BUS_NOT_MAPPED: legacy rio bus; 8 motors, 4 CANcoders, Pigeon 14 not polled");
+      Dashboard.putString("Systemcore/Swerve", "BUS_NOT_MAPPED: drivetrain bus explicitly empty; 8 motors, 4 CANcoders, Pigeon 14 not polled");
     } else {
       String[] names = {"Front left", "Front right", "Back left", "Back right"};
       int[] drives = {4, 1, 7, 10}, steering = {6, 3, 9, 12}, encoders = {5, 2, 8, 12};
@@ -78,8 +78,8 @@ public final class MotorInventory implements AutoCloseable {
     System.out.println("SYSTEMCORE FULL PROJECT: READ-ONLY CAN INVENTORY; no motor outputs or configurations");
     System.out.println("Expected mechanism TalonFX IDs: 0, 15, 16, 18, 20, 24, 25, 36 on Canivore");
     System.out.println(driveBus.isBlank()
-        ? "Swerve: legacy rio bus has no Pi mapping. Absence is NOT an offline diagnosis."
-        : "Swerve explicitly mapped to " + driveBus);
+        ? "Swerve: no bus selected; drivetrain not polled."
+        : "Swerve CAN bus: " + driveBus);
   }
 
   private CANBus bus(String name) { return buses.computeIfAbsent(name, CANBus::new); }

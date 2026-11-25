@@ -8,7 +8,7 @@
   "gyro": {
     "type": "pigeon2_can",
     "id": 14,
-    "canbus": "rio"
+    "canbus": "Canivore"
   },
   "gyroInvert": false,
   "gyroAxis": "yaw"

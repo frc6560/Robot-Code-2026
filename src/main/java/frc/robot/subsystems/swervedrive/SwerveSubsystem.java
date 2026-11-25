@@ -75,11 +75,11 @@ public class SwerveSubsystem extends SubsystemBase {
         .subscribe("Idle");
 
     SwerveParser.parse(directory);
-    // A Pi has no roboRIO CAN port. Require an explicit bus mapping for full controls.
-    String driveBus = System.getProperty("robot.driveCanBus", "");
+    // The drivetrain is wired to Canivore; retain a deploy-time override for other setups.
+    String driveBus = System.getProperty("robot.driveCanBus", DrivebaseConstants.CAN_BUS);
     if (RobotBase.isReal()) {
       if (driveBus.isBlank()) {
-        throw new IllegalStateException("Full controls require -PdriveCanBus=<actual swerve bus>; legacy rio is unavailable on a Pi");
+        throw new IllegalStateException("Drivetrain CAN bus is empty; use Canivore or another confirmed bus name");
       }
       if (SwerveParser.pidfPropertiesJson.angle.p <= 0) {
         throw new IllegalStateException("2027 steering gains are untuned. Retune modules/pidfproperties.json before full controls; use diagnosticsOnly=true for inventory.");
