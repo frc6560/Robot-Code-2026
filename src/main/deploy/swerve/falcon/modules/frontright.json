@@ -13,7 +13,7 @@
     "drive": false,
     "angle": false
   },
-  "absoluteEncoderOffset": 180.175,
+  "absoluteEncoderOffset": 256.025,
   "location": {
     "front": 10.875,
     "left": -10.875

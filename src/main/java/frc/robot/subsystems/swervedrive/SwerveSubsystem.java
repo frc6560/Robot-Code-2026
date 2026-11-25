@@ -75,7 +75,12 @@ public class SwerveSubsystem extends SubsystemBase {
         .subscribe("Idle");
 
     SwerveParser.parse(directory);
-    var cfg = new SwerveDriveConfig()
+    var cfg = new SwerveDriveConfig() {
+      @Override public boolean useExternalFeedbackSensor() {
+        // On real hardware, seed rotor feedback from CANcoder instead of requesting Pro fusion.
+        return RobotBase.isSimulation();
+      }
+    }
         .withSubsystem(this)
         .withStartingPose(allianceTestingStart())
         .withMaximumChassisSpeed(MetersPerSecond.of(Constants.MAX_SPEED), RadiansPerSecond.of(Constants.MAX_ANGULAR_VELOCITY_RAD_PER_SEC))
@@ -83,7 +88,9 @@ public class SwerveSubsystem extends SubsystemBase {
         .withRotationController(new PIDController(DrivebaseConstants.ALIGN_ROTATION_KP,
             DrivebaseConstants.ALIGN_ROTATION_KI, DrivebaseConstants.ALIGN_ROTATION_KD))
         .withTelemetry("swerve", new SwerveDriveTelemetryConfig(TelemetryVerbosity.LOW));
-    swerveDrive = SwerveParser.createSwerveDrive(cfg);
+    swerveDrive = RobotBase.isSimulation()
+        ? SwerveParser.createSwerveDrive(cfg)
+        : RotorFeedbackSwerveParser.createWithRotorFeedback(cfg);
     configureMotorTelemetry();
     setMotorBrake(true);
   }
@@ -160,7 +167,8 @@ public class SwerveSubsystem extends SubsystemBase {
     nextTelemetry = now + 0.5;
     for (var module : swerveDrive.getModules()) {
       String key = "Swerve/" + module.getName();
-      Dashboard.putNumber(key + "/AbsoluteEncoderDeg", module.getRawAbsoluteEncoderAngle().in(org.wpilib.units.Units.Degrees));
+      Dashboard.putNumber(key + "/AbsoluteEncoderDeg", module.getConfig().getRawAbsoluteEncoderAngle().get().in(org.wpilib.units.Units.Degrees));
+      Dashboard.putNumber(key + "/AngleDeg", module.getState().angle.getDegrees());
       var drive = module.getDriveMotorController();
       var steering = module.getAzimuthMotorController();
       Dashboard.putNumber(key + "/Drive/RPM", drive.getRotorVelocity().in(org.wpilib.units.Units.RPM));
