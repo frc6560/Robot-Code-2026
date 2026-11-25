@@ -75,26 +75,10 @@ public class SwerveSubsystem extends SubsystemBase {
         .subscribe("Idle");
 
     SwerveParser.parse(directory);
-    // The drivetrain is wired to Canivore; retain a deploy-time override for other setups.
-    String driveBus = System.getProperty("robot.driveCanBus", DrivebaseConstants.CAN_BUS);
-    if (RobotBase.isReal()) {
-      if (driveBus.isBlank()) {
-        throw new IllegalStateException("Drivetrain CAN bus is empty; use Canivore or another confirmed bus name");
-      }
-      if (SwerveParser.pidfPropertiesJson.angle.p <= 0) {
-        throw new IllegalStateException("2027 steering gains are untuned. Retune modules/pidfproperties.json before full controls; use diagnosticsOnly=true for inventory.");
-      }
-      SwerveParser.swerveDriveJson.gyro.canbus = driveBus;
-      for (var module : SwerveParser.moduleJsons) {
-        module.drive.canbus = driveBus;
-        module.angle.canbus = driveBus;
-        module.absoluteEncoder.canbus = driveBus;
-      }
-    }
     var cfg = new SwerveDriveConfig()
         .withSubsystem(this)
         .withStartingPose(allianceTestingStart())
-        .withMaximumChassisSpeed(MetersPerSecond.of(Constants.MAX_SPEED), RadiansPerSecond.of(2 * Math.PI))
+        .withMaximumChassisSpeed(MetersPerSecond.of(Constants.MAX_SPEED), RadiansPerSecond.of(Constants.MAX_ANGULAR_VELOCITY_RAD_PER_SEC))
         .withTranslationController(new PIDController(5, 0, 0))
         .withRotationController(new PIDController(DrivebaseConstants.ALIGN_ROTATION_KP,
             DrivebaseConstants.ALIGN_ROTATION_KI, DrivebaseConstants.ALIGN_ROTATION_KD))
