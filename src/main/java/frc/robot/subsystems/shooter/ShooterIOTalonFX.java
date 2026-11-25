@@ -36,6 +36,7 @@ public class ShooterIOTalonFX implements ShooterIO {
     private final StatusSignal<Angle> leaderPosition;
     private final StatusSignal<AngularVelocity> leaderVelocity;
     private final StatusSignal<Voltage> leaderVoltage;
+    private final StatusSignal<Voltage> leaderSupplyVoltage;
     private final StatusSignal<Current> leaderCurrent;
     private final StatusSignal<Temperature> leaderTemp;
 
@@ -56,6 +57,7 @@ public class ShooterIOTalonFX implements ShooterIO {
         leaderPosition = leaderMotor.getPosition();
         leaderVelocity = leaderMotor.getVelocity();
         leaderVoltage = leaderMotor.getMotorVoltage();
+        leaderSupplyVoltage = leaderMotor.getSupplyVoltage();
         leaderCurrent = leaderMotor.getSupplyCurrent();
         leaderTemp = leaderMotor.getDeviceTemp();
 
@@ -66,7 +68,7 @@ public class ShooterIOTalonFX implements ShooterIO {
 
         BaseStatusSignal.setUpdateFrequencyForAll(
             50.0,
-            leaderPosition, leaderVelocity, leaderVoltage, leaderCurrent, leaderTemp,
+            leaderPosition, leaderVelocity, leaderVoltage, leaderSupplyVoltage, leaderCurrent, leaderTemp,
             followerVelocity, followerVoltage, followerCurrent, followerTemp
         );
 
@@ -76,7 +78,7 @@ public class ShooterIOTalonFX implements ShooterIO {
 
 
         refreshGroup0 = new BaseStatusSignal[] {
-            leaderPosition, leaderVelocity, leaderVoltage, leaderCurrent, leaderTemp
+            leaderPosition, leaderVelocity, leaderVoltage, leaderSupplyVoltage, leaderCurrent, leaderTemp
         };
         refreshGroup1 = new BaseStatusSignal[] {
             followerVelocity, followerVoltage, followerCurrent, followerTemp
@@ -125,6 +127,8 @@ public class ShooterIOTalonFX implements ShooterIO {
         inputs.leaderConnected = BaseStatusSignal.refreshAll(refreshGroup0).isOK();
         inputs.followerConnected = BaseStatusSignal.refreshAll(refreshGroup1).isOK();
 
+        inputs.supplyVoltage = leaderSupplyVoltage.getStatus().isOK()
+            ? leaderSupplyVoltage.getValueAsDouble() : 0.0;
         inputs.leaderPositionRotations = leaderPosition.getValueAsDouble();
         inputs.leaderVelocityRPS = leaderVelocity.getValueAsDouble();
         inputs.leaderAppliedVolts = leaderVoltage.getValueAsDouble();

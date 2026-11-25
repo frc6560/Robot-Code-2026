@@ -3,6 +3,7 @@ package frc.robot.subsystems.shooter;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
+import org.wpilib.system.RobotController;
 import frc.robot.Constants.ShooterConstants;
 
 public class ShooterIOSim implements ShooterIO {
@@ -48,6 +49,7 @@ public class ShooterIOSim implements ShooterIO {
         double currentPerMotor =
             Math.abs(flywheelSim.getCurrentDraw()) / ShooterConstants.FLYWHEEL_MOTOR_COUNT;
 
+        inputs.supplyVoltage = RobotController.getBatteryVoltage();
         inputs.leaderConnected = true;
         inputs.followerConnected = true;
         inputs.velocityRadsPerSec = velocityRadsPerSec;

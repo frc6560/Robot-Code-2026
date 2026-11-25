@@ -16,6 +16,10 @@ Teleop uses the existing field-oriented drive controls and robot configuration l
 - Drive PID and feedforward gains convert from the old adapter's meters-per-second units
   to the new controller's wheel rotations. Steering gains retain their mechanism-rotation units.
 - Phoenix 26.70 requires compatible 26.70 device firmware.
+- Shooter power budgeting reads supply voltage from its Talon instead of the controller HAL,
+  since the Pi has no SmartIO VIN sensor. The value is published at
+  /SmartDashboard/Shooter/SupplyVoltage. The Driver Station built-in battery display still
+  depends on the controller power hardware. Simulation retains its simulated battery input.
 - B-Line source is ported locally to the 2027 APIs, retaining its license.
 - Existing scalar dashboard paths remain under /SmartDashboard. The autonomous chooser and
   dashboard commands use the 2027 /Tunables interface.
@@ -44,8 +48,8 @@ The full application starts on every deployment.
 ## Validation
 
 All main and test sources compile against the installed 2027 WPILib and cached vendor binaries.
-The local regression run passes 77 of 79 tests, including gain conversion and configured
-CAN-address checks. The two existing intake failures expect 2500 RPM while the original
+The local regression run passes 79 of 81 tests, including gain conversion and configured
+CAN-address checks, plus a scheduler regression for unavailable controller VIN. The two existing intake failures expect 2500 RPM while the original
 configuration uses 4500 RPM; those failures also occur on the unchanged 2026 baseline. Physical drivetrain behavior
 requires deployment and a Driver Station session; compilation does not verify wheel direction
 or steering calibration.

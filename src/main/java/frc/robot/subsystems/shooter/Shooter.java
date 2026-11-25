@@ -15,7 +15,6 @@ import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchType;
 import org.wpilib.driverstation.DriverStationErrors;
-import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
@@ -177,6 +176,7 @@ public class Shooter extends SubsystemBase implements AutoCloseable {
         double now = Timer.getTimestamp();
         if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
         nextTelemetry = now + 0.5;
+        Dashboard.putNumber("Shooter/SupplyVoltage", inputs.supplyVoltage);
         Dashboard.putNumber("Shooter/GoalRPM", getGoalRPM());
         Dashboard.putNumber("Shooter/CurrentRPM", getCurrentRPM());
         Dashboard.putBoolean("Shooter/AtTarget", atTarget());
@@ -209,7 +209,8 @@ public class Shooter extends SubsystemBase implements AutoCloseable {
         // once back-EMF eats most of the bus. The Talon's stator limit is the last ceiling.
         // Hub shots run at up to ~85% of free speed through the 12:18 reduction, so planning against
         // a pessimistic bus (6328 used 10 V in sim) would stall the ramp short of the goal.
-        double vBus = RobotController.getBatteryVoltage();
+        // The Pi has no controller-board VIN sensor. Real IO supplies the Talon CAN measurement.
+        double vBus = Double.isFinite(inputs.supplyVoltage) ? Math.max(0.0, inputs.supplyVoltage) : 0.0;
         double supplyBudget = RobotState.isAutonomous()
             ? ShooterConstants.FLYWHEEL_SUPPLY_BUDGET_AUTO
             : ShooterConstants.FLYWHEEL_SUPPLY_BUDGET_TELEOP;
