@@ -62,7 +62,7 @@ application {
     applicationDefaultJvmArgs = [
         '-Drobot.diagnosticsOnly=' + providers.gradleProperty('diagnosticsOnly').getOrElse('true'),
         '-Drobot.driveCanBus=' + providers.gradleProperty('driveCanBus').getOrElse('Canivore'),
-        '-Drobot.scanAll=' + providers.gradleProperty('scanAll').getOrElse('true')
+        '-Drobot.scanAll=' + providers.gradleProperty('scanAll').getOrElse('false')
     ]
 }
 deploy.targets.systemcore.artifacts.wpilibJava.configureApplication(application)

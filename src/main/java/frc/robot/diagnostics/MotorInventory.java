@@ -66,7 +66,7 @@ public final class MotorInventory implements AutoCloseable {
           pigeon.getVersion(false), pigeon.getSupplyVoltage(false)));
       Dashboard.putString("Systemcore/Swerve", "Read-only polling on " + driveBus);
     }
-    if (Boolean.parseBoolean(System.getProperty("robot.scanAll", "true"))) {
+    if (Boolean.parseBoolean(System.getProperty("robot.scanAll", "false"))) {
       for (int id = 0; id <= 62; id++) {
         final int deviceId = id;
         if (probes.stream().noneMatch(p -> p.id == deviceId && p.device instanceof TalonFX

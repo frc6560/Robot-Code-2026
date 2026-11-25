@@ -59,7 +59,7 @@ export JAVA_HOME="$HOME/.wpilib/2027_alpha7/jdk"
 `assemble` compiles/packages the application without treating the existing hardware-test
 expectations as evidence about the physical robot. `test` remains available separately.
 
-Real deployments default to `-PdiagnosticsOnly=true -PscanAll=true`. The regular WPILib
+Real deployments default to `-PdiagnosticsOnly=true -PscanAll=false`. The regular WPILib
 `TimedRobot` loop runs, so the Driver Station receives the normal program-start/periodic status.
 This does not simulate a code-present flag. The status still depends on a healthy Driver Station
 connection and a successfully running program.
@@ -81,9 +81,16 @@ And the NetworkTables entries:
 - `/SmartDashboard/CAN Inventory/<bus>/<device name> ID <id>/Status`
 
 The Driver Station text display also shows the program mode, heartbeat, and CAN summary.
-The scanner polls TalonFX IDs 0–62 on `Canivore`, preserving the named roles for configured
-mechanisms and showing responding unexpected IDs as `Extra TalonFX <id>`. It does not identify
-an unexpected controller's physical mechanism automatically.
+By default the inventory polls only the configured mechanism and drivetrain devices. The optional
+`-PscanAll=true` mode also creates TalonFX handles for IDs 0–62 on `Canivore`, showing responding
+unexpected IDs as `Extra TalonFX <id>`. Phoenix logs firmware-retrieval errors for empty addresses
+in that broad scan, so it is disabled by default. It does not identify an unexpected controller's
+physical mechanism automatically.
+
+Inventory mode does not construct `RobotContainer`, the drivetrain, or joystick bindings. Entering
+teleop therefore produces an explicit warning and no movement. It is not an operational driving
+configuration. Selecting full-control mode alone is also insufficient while the new steering gains
+are zero; see the drivetrain section below.
 
 Status meanings:
 
