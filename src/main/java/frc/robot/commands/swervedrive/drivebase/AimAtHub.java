@@ -134,6 +134,7 @@ public class AimAtHub extends Command {
         MathUtil.angleModulus(targetHeading - robotPose.getRotation().getRadians());
     double headingTolerance = passing ? AlliancePass.ANGLE_TOLERANCE
         : DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS;
+    if (tracking) headingTolerance = DrivebaseConstants.MOVING_HUB_AIM_TOLERANCE_RADIANS;
     double measuredOmega = drivebase.getRobotVelocity().omegaRadiansPerSecond;
     double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
     double rateError = measuredOmega;

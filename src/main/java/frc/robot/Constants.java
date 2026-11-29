@@ -80,6 +80,7 @@ public final class Constants {
         MAX_ANGULAR_ACCELERATION_RAD_PER_SEC_SQ;
 
     /** Stops small heading corrections once the chassis is pointed at the hub. */
+    public static final double MOVING_HUB_AIM_TOLERANCE_RADIANS = Units.degreesToRadians(5.0);
     public static final double HUB_AIM_TOLERANCE_RADIANS = Units.degreesToRadians(20.0);
 
     /** Required angular speed before hub alignment reports that it has settled. */
