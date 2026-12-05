@@ -55,7 +55,7 @@ public final class BackUpAndShootCommand extends Command {
         this.pitCoast = pitCoast;
         this.pathFactory = pathFactory;
         aim = new AimAtHub(drive, ChassisSpeeds::new,
-            () -> FuelShootCommand.releasePosition(drive.getPose()));
+            () -> FuelShootCommand.predictedReleasePosition(drive.getPose(), drive.getFieldVelocity()));
         // This command selects either B-Line or hub aim as the drivetrain owner each cycle.
         // FuelShootCommand retains every release gate, but does not issue a second drive output.
         shot = new FuelShootCommand(shooter, indexer, drive::getPose, drive::getRobotVelocity,

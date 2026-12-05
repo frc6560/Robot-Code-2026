@@ -424,7 +424,7 @@ public class RobotContainer {
         var alliance = DriverStation.getAlliance();
         var hub = alliance.orElse(DriverStation.Alliance.Blue) == DriverStation.Alliance.Blue
             ? Constants.FieldConstants.BLUE_HUB_CENTER : Constants.FieldConstants.RED_HUB_CENTER;
-        var delta = hub.minus(FuelShootCommand.releasePosition(pose));
+        var delta = hub.minus(FuelShootCommand.predictedReleasePosition(pose, drivebase.getFieldVelocity()));
         double range = delta.getNorm();
         boolean passing = alliance.isPresent() && frc.robot.utility.shooting.AlliancePass.outsideZone(alliance.get(), pose.getX());
         double heading = passing ? frc.robot.utility.shooting.AlliancePass.heading(alliance.get())
@@ -437,7 +437,7 @@ public class RobotContainer {
             && frc.robot.commands.swervedrive.drivebase.AimAtHub.isSettled(error,
                 drivebase.getRobotVelocity().omegaRadiansPerSecond,
                 passing ? frc.robot.utility.shooting.AlliancePass.ANGLE_TOLERANCE
-                    : Constants.DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS,
+                    : frc.robot.commands.swervedrive.drivebase.AimAtHub.hubTolerance(range),
                 dashboardAligned);
         SmartDashboard.putBoolean("Fuel/Passing Mode", passing);
         SmartDashboard.putBoolean("Fuel/Target Reachable", reachable);

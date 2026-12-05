@@ -79,9 +79,18 @@ public final class Constants {
     public static final double HUB_AIM_MAX_ANGULAR_ACCELERATION_RAD_PER_SEC_SQ =
         MAX_ANGULAR_ACCELERATION_RAD_PER_SEC_SQ;
 
-    /** Stops small heading corrections once the chassis is pointed at the hub. */
-    public static final double MOVING_HUB_AIM_TOLERANCE_RADIANS = Units.degreesToRadians(5.0);
-    public static final double HUB_AIM_TOLERANCE_RADIANS = Units.degreesToRadians(20.0);
+    /**
+     * Largest sideways miss at the hub accepted from heading error alone. The allowed heading
+     * error is atan(this / aim distance), so it tightens automatically at longer range.
+     * Raise to fire sooner; lower if shots miss left/right.
+     */
+    public static final double HUB_AIM_LATERAL_TOLERANCE_METERS = 0.25;
+    /** The drivetrain cannot reliably settle tighter than this, so far shots never wait forever. */
+    public static final double HUB_AIM_MIN_TOLERANCE_RADIANS = Units.degreesToRadians(2.0);
+    /** Even very close shots never accept more heading error than this. */
+    public static final double HUB_AIM_MAX_TOLERANCE_RADIANS = Units.degreesToRadians(10.0);
+    /** Stop correcting heading only once inside this fraction of the tolerance, so it settles near center. */
+    public static final double HUB_AIM_BRAKE_FRACTION = 0.5;
 
     /** Required angular speed before hub alignment reports that it has settled. */
     public static final double HUB_AIM_VELOCITY_TOLERANCE_RAD_PER_SEC =

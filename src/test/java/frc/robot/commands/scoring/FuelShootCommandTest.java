@@ -77,6 +77,18 @@ class FuelShootCommandTest {
         DriverStationSim.notifyNewData();
         SimHooks.resumeTiming();
     }
+    @Test void predictedReleaseCarriesTheShooterForwardByTheReleaseDelay() {
+        Pose2d here = new Pose2d(2, 3, Rotation2d.fromDegrees(40));
+        var still = FuelShootCommand.predictedReleasePosition(here, new ChassisSpeeds());
+        assertEquals(FuelShootCommand.releasePosition(here), still);
+        var moving = FuelShootCommand.predictedReleasePosition(here, new ChassisSpeeds(1.0, -0.5, 2.0));
+        double dt = FuelShootCommand.RELEASE_DELAY_SECONDS;
+        assertEquals(2 + 1.0 * dt, moving.getX(), 1e-9);
+        assertEquals(3 - 0.5 * dt, moving.getY(), 1e-9);
+        var broken = FuelShootCommand.predictedReleasePosition(here, new ChassisSpeeds(Double.NaN, 0, 0));
+        assertEquals(FuelShootCommand.releasePosition(here), broken);
+    }
+
     @Test void oneHoldRequiresAimMeasuredSpeedAndDwellThenStopsImmediately() {
         start(null); cycles(15);
         assertEquals(3000, shooter.getGoalRPM(), 1e-6);
@@ -94,7 +106,7 @@ class FuelShootCommandTest {
     }
     @Test void alignedTurnRateNoiseDoesNotInterruptAnActiveVolley() {
         start(null);
-        double tolerance = Constants.DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS;
+        double tolerance = Constants.DrivebaseConstants.HUB_AIM_MAX_TOLERANCE_RADIANS;
         aimReady = frc.robot.commands.swervedrive.drivebase.AimAtHub.isSettled(
             0, Math.toRadians(4), tolerance, false);
         cycles(15);

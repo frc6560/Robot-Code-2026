@@ -56,7 +56,7 @@ public class AimAtHub extends Command {
 
     headingController.enableContinuousInput(-Math.PI, Math.PI);
     headingController.setTolerance(
-        DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS,
+        DrivebaseConstants.HUB_AIM_MIN_TOLERANCE_RADIANS,
         DrivebaseConstants.HUB_AIM_VELOCITY_TOLERANCE_RAD_PER_SEC);
     addRequirements(drivebase);
   }
@@ -79,6 +79,35 @@ public class AimAtHub extends Command {
         + fieldVelocity.vyMetersPerSecond * sinBearing;
     if (!Double.isFinite(lateralSpeed) || !Double.isFinite(towardSpeed)) return bearing;
     return MathUtil.angleModulus(bearing + Math.atan2(-lateralSpeed * seconds, range - towardSpeed * seconds));
+  }
+
+  /**
+   * Distance the ball travels relative to the shooter: to the motion-compensated aim point used by
+   * {@link #hubHeading}, or the plain range when there is no lead. Heading error turns into a
+   * sideways miss over this distance.
+   */
+  static double aimDistance(double dx, double dy, ChassisSpeeds fieldVelocity, double seconds) {
+    double range = Math.hypot(dx, dy);
+    if (range == 0 || !Double.isFinite(seconds) || seconds <= 0) return range;
+    double cosBearing = dx / range;
+    double sinBearing = dy / range;
+    double lateralSpeed = fieldVelocity.vyMetersPerSecond * cosBearing
+        - fieldVelocity.vxMetersPerSecond * sinBearing;
+    double towardSpeed = fieldVelocity.vxMetersPerSecond * cosBearing
+        + fieldVelocity.vyMetersPerSecond * sinBearing;
+    if (!Double.isFinite(lateralSpeed) || !Double.isFinite(towardSpeed)) return range;
+    return Math.hypot(range - towardSpeed * seconds, lateralSpeed * seconds);
+  }
+
+  /** Allowed heading error for a hub shot: atan(lateral tolerance / distance), clamped. */
+  public static double hubTolerance(double distanceMeters) {
+    if (!(distanceMeters > 0) || !Double.isFinite(distanceMeters)) {
+      return DrivebaseConstants.HUB_AIM_MIN_TOLERANCE_RADIANS;
+    }
+    return MathUtil.clamp(
+        Math.atan(DrivebaseConstants.HUB_AIM_LATERAL_TOLERANCE_METERS / distanceMeters),
+        DrivebaseConstants.HUB_AIM_MIN_TOLERANCE_RADIANS,
+        DrivebaseConstants.HUB_AIM_MAX_TOLERANCE_RADIANS);
   }
 
   @Override
@@ -133,8 +162,10 @@ public class AimAtHub extends Command {
     double headingError =
         MathUtil.angleModulus(targetHeading - robotPose.getRotation().getRadians());
     double headingTolerance = passing ? AlliancePass.ANGLE_TOLERANCE
-        : DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS;
-    if (tracking) headingTolerance = DrivebaseConstants.MOVING_HUB_AIM_TOLERANCE_RADIANS;
+        : hubTolerance(aimDistance(hub.getX() - release.getX(), hub.getY() - release.getY(),
+            fieldVelocity, seconds));
+    double brakeBand = passing ? headingTolerance
+        : headingTolerance * DrivebaseConstants.HUB_AIM_BRAKE_FRACTION;
     double measuredOmega = drivebase.getRobotVelocity().omegaRadiansPerSecond;
     double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
     double rateError = measuredOmega;
@@ -147,7 +178,7 @@ public class AimAtHub extends Command {
     previousTrackingTime = tracking ? now : Double.NaN;
     atTarget = isSettled(headingError, rateError, headingTolerance, atTarget);
     double omega;
-    if (!tracking && Double.isFinite(headingError) && Math.abs(headingError) <= headingTolerance) {
+    if (!tracking && Double.isFinite(headingError) && Math.abs(headingError) <= brakeBand) {
       // Brake inside the heading deadband even while waiting for the chassis to settle.
       // Reset the profile so a noisy turn-rate sample cannot resume an old turn trajectory.
       omega = 0.0;
@@ -176,6 +207,7 @@ public class AimAtHub extends Command {
     SmartDashboard.putNumber(
         "Hub Aim/Heading Error Deg",
         Math.toDegrees(headingError));
+    SmartDashboard.putNumber("Hub Aim/Tolerance Deg", Math.toDegrees(headingTolerance));
     SmartDashboard.putNumber(
         "Hub Aim/Profile Velocity Deg Per Sec",
         Math.toDegrees(headingController.getSetpoint().velocity));
@@ -191,7 +223,7 @@ public class AimAtHub extends Command {
 
   static boolean isSettled(double headingError, double measuredOmega) {
     return isSettled(headingError, measuredOmega,
-        DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS, false);
+        DrivebaseConstants.HUB_AIM_MAX_TOLERANCE_RADIANS, false);
   }
 
   /** Acquire below 5 deg/s; release above 8 deg/s. Heading limits never widen. */

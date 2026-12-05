@@ -22,6 +22,14 @@ import java.util.function.Supplier;
 
 /** Owns aim, flywheel and indexers for a gated teleop or autonomous shot. */
 public final class FuelShootCommand extends Command {
+    /**
+     * Seconds from the feed gate opening to the ball leaving the flywheel (tunnel spin-up plus
+     * ball travel). Shots are solved from where the shooter will be after this delay, assuming
+     * constant velocity. Measure on the robot: time from tunnel-on to the flywheel RPM dip.
+     * Kept out of FuelShotConfig because it does not change ball flight, so tuning it does not
+     * invalidate the precomputed shot table.
+     */
+    public static final double RELEASE_DELAY_SECONDS = 0.10;
     private final Shooter shooter;
     private final Indexer indexer;
     private final Supplier<Pose2d> pose;
@@ -81,7 +89,7 @@ public final class FuelShootCommand extends Command {
             Supplier<ChassisSpeeds> translation, BooleanSupplier pitCoast, FuelShotModel model,
             String calibrationStatus, boolean autonomous) {
         var aim = new AimAtHub(drive, translation,
-            () -> releasePosition(drive.getPose()));
+            () -> predictedReleasePosition(drive.getPose(), drive.getFieldVelocity()));
         var command = new FuelShootCommand(shooter, indexer, drive::getPose, drive::getRobotVelocity,
             aim, aim::isAtTarget, pitCoast, model, calibrationStatus, autonomous, () -> true);
         command.allowMovingHubShot = !autonomous;
@@ -94,6 +102,19 @@ public final class FuelShootCommand extends Command {
             return pose.getTranslation();
         return pose.getTranslation().plus(new Translation2d(FuelShotConfig.RELEASE_FORWARD_METERS,
             FuelShotConfig.RELEASE_LEFT_METERS).rotateBy(pose.getRotation()));
+    }
+
+    /**
+     * Where the ball will actually leave: the release point carried forward by the field velocity
+     * for {@link #RELEASE_DELAY_SECONDS}. Over ~0.1 s constant velocity is accurate
+     * to about a centimeter; non-finite velocity falls back to the current release point.
+     */
+    public static Translation2d predictedReleasePosition(Pose2d pose, ChassisSpeeds fieldVelocity) {
+        Translation2d now = releasePosition(pose);
+        double dt = RELEASE_DELAY_SECONDS;
+        double vx = fieldVelocity.vxMetersPerSecond, vy = fieldVelocity.vyMetersPerSecond;
+        if (!(dt > 0) || !Double.isFinite(vx) || !Double.isFinite(vy)) return now;
+        return now.plus(new Translation2d(vx * dt, vy * dt));
     }
 
     @Override public void initialize() {
@@ -125,7 +146,9 @@ public final class FuelShootCommand extends Command {
         var alliance = DriverStation.getAlliance();
         Translation2d hub = alliance.orElse(DriverStation.Alliance.Blue) == DriverStation.Alliance.Blue
             ? Constants.FieldConstants.BLUE_HUB_CENTER : Constants.FieldConstants.RED_HUB_CENTER;
-        Translation2d toHub = hub.minus(releasePosition(current));
+        Translation2d toHub = hub.minus(finite
+            ? predictedReleasePosition(current, ChassisSpeeds.fromRobotRelativeSpeeds(speeds, current.getRotation()))
+            : releasePosition(current));
         double range = toHub.getNorm();
         boolean passing = !autonomous && alliance.isPresent() && finite
             && AlliancePass.outsideZone(alliance.get(), current.getX());
