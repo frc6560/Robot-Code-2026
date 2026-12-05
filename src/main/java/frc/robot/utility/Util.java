@@ -1,6 +1,6 @@
 package frc.robot.utility;
 
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation2d;
 
 /**
  * The `Util` class provides a collection of utility methods that can be used in various parts of the codebase.

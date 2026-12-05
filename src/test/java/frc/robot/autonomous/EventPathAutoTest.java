@@ -1,16 +1,16 @@
 package frc.robot.autonomous;
 
 import static org.junit.jupiter.api.Assertions.*;
-import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.Filesystem;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.system.Filesystem;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.commands.scoring.FuelShootCommand;
 import frc.robot.lib.BLine.Path;
 import frc.robot.subsystems.indexer.*;
@@ -31,19 +31,19 @@ class EventPathAutoTest {
     Command auto;
     double roller, extension;
     @BeforeAll static void hal() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
         drive = new SwerveSubsystem(new File(Filesystem.getDeployDirectory(), "swerve/falcon"));
     }
     @BeforeEach void setup() {
         SimHooks.pauseTiming();
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);
-        DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();
-        SmartDashboard.putNumber(LaunchSpeedTuning.REQUEST_KEY, 1.0);
-        SmartDashboard.putBoolean("Fuel/Calibration Mode", false);
+        Dashboard.putNumber(LaunchSpeedTuning.REQUEST_KEY, 1.0);
+        Dashboard.putBoolean("Fuel/Calibration Mode", false);
         shooter = new Shooter(new ShooterIO() {}) {
             @Override public boolean atTarget() { return getGoalRPM() > 1000; }
             @Override public boolean isHardwareReady() { return true; }
@@ -79,12 +79,12 @@ class EventPathAutoTest {
         assertEquals(0, indexer.getTunnelTargetRPM());
         var start = path.getTranslations().get(0);
         var end = path.getTranslations().get(1);
-        drive.resetOdometry(new Pose2d(start.interpolate(end, 0.6), new edu.wpi.first.math.geometry.Rotation2d()));
+        drive.resetOdometry(new Pose2d(start.interpolate(end, 0.6), new org.wpilib.math.geometry.Rotation2d()));
         cycles(5);
         assertTrue(shooter.getGoalRPM() > 1000);
         assertEquals(0, indexer.getFloorTargetRPM());
         assertEquals(0, indexer.getTunnelTargetRPM());
-        drive.resetOdometry(new Pose2d(end, new edu.wpi.first.math.geometry.Rotation2d()));
+        drive.resetOdometry(new Pose2d(end, new org.wpilib.math.geometry.Rotation2d()));
         cycles(30);
         double rpm = shooter.getGoalRPM();
         double tunnel = indexer.getTunnelTargetRPM();
@@ -97,9 +97,9 @@ class EventPathAutoTest {
         assertEquals(0, indexer.getTunnelTargetRPM());
         assertEquals(0, indexer.getFloorTargetRPM());
         assertEquals(1000, shooter.getGoalRPM(), 1e-6);
-        DriverStationSim.setAutonomous(false);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.notifyNewData();
-        var teleop = FuelShootCommand.aimedShot(drive, shooter, indexer, ChassisSpeeds::new,
+        var teleop = FuelShootCommand.aimedShot(drive, shooter, indexer, ChassisVelocities::new,
             () -> false, model, "Ideal", false);
         teleop.initialize();
         for (int i = 0; i < 30; i++) { teleop.execute(); SimHooks.stepTiming(0.02); }
@@ -114,7 +114,7 @@ class EventPathAutoTest {
         auto.initialize();
         var start = path.getTranslations().get(0);
         var next = path.getTranslations().get(1);
-        drive.resetOdometry(new Pose2d(start.interpolate(next, 0.3), new edu.wpi.first.math.geometry.Rotation2d(Math.PI)));
+        drive.resetOdometry(new Pose2d(start.interpolate(next, 0.3), new org.wpilib.math.geometry.Rotation2d(Math.PI)));
         extension = 0.0; // No encoder-extension gate, including in autonomous.
         cycles(10);
         assertEquals(2500, roller);
@@ -135,7 +135,7 @@ class EventPathAutoTest {
         }
     }
     @Test void redChoiceResetsToRotatedPoseAndNeverFlipsAgainOnRestart() {
-        DriverStationSim.setAllianceStationId(AllianceStationID.Red1);
+        DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
         DriverStationSim.notifyNewData();
         auto = factory.getCompetitionAuto("hub", true, indexer, () -> false, model, "Ideal");
         var red = AutoCommands.competitionPath("hub", true);
@@ -145,7 +145,7 @@ class EventPathAutoTest {
             auto.initialize();
             assertEquals(start.translationTarget().translation().getX(), drive.getPose().getX(), 1e-6);
             assertEquals(start.translationTarget().translation().getY(), drive.getPose().getY(), 1e-6);
-            assertEquals(0, edu.wpi.first.math.MathUtil.angleModulus(
+            assertEquals(0, org.wpilib.math.util.MathUtil.angleModulus(
                 drive.getPose().getRotation().minus(start.rotationTarget().rotation()).getRadians()), 1e-6);
             drive.resetOdometry(new Pose2d(end.translationTarget().translation(), end.rotationTarget().rotation()));
             cycles(30);
@@ -159,12 +159,12 @@ class EventPathAutoTest {
         var chooser = new AutoModeChooser(factory, (name, red) -> {
             selections.add(name + ":" + red);
             return factory.getCompetitionAuto(name, red, indexer, () -> false, model, "Ideal");
-        }, edu.wpi.first.wpilibj2.command.Commands.none());
+        }, org.wpilib.command2.Commands.none());
         assertEquals(java.util.Set.of("hub:false", "hub:true", "human:false", "human:true",
             "non-human:false", "non-human:true"), selections);
-        SmartDashboard.putData("Test/CompetitionChooser", chooser.getAutoChooser());
-        SmartDashboard.updateValues();
-        String[] options = edu.wpi.first.networktables.NetworkTableInstance.getDefault()
+        Dashboard.putData("Test/CompetitionChooser", chooser.getAutoChooser());
+        Dashboard.update();
+        String[] options = org.wpilib.networktables.NetworkTableInstance.getDefault()
             .getTable("SmartDashboard").getSubTable("Test/CompetitionChooser")
             .getEntry("options").getStringArray(new String[0]);
         assertTrue(java.util.Arrays.asList(options).containsAll(java.util.List.of(

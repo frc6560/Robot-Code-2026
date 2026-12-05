@@ -1,9 +1,13 @@
 package frc.robot.subsystems.intake;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.IntakeConstants;
 
 /** Rack requests with sustained-current physical endpoint stops and requested rollers. */
@@ -74,7 +78,7 @@ public class Intake extends SubsystemBase {
 
     /** Driver confirms the physical endpoint without changing the encoder reference. */
     public void confirmFullyExtended() {
-        if (!DriverStation.isTeleopEnabled() || pitCoastMode || !isReady()) return;
+        if (!RobotState.isTeleopEnabled() || pitCoastMode || !isReady()) return;
         requestedDeployTarget = target = IntakeConstants.EXTENDED_POSITION_ROTATIONS;
         rackRequested = true;
         forceExtendRequested = forceRetractRequested = retractionLimitReached = false;
@@ -162,13 +166,13 @@ public class Intake extends SubsystemBase {
     @Override
     public void periodic() {
         io.updateInputs(inputs);
-        boolean enabled = DriverStation.isEnabled();
+        boolean enabled = RobotState.isEnabled();
         if (!enabled) {
             rackRequested = false;
             rollerRequested = false;
             resetExtensionLimit();
         }
-        double extensionNow = Timer.getFPGATimestamp();
+        double extensionNow = Timer.getTimestamp();
         if (enabled && !pitCoastMode && !extensionLimitReached && !retractionLimitReached)
             updateExtensionLimit(extensionNow);
         io.setExtensionLimitReached(extensionLimitReached);
@@ -184,30 +188,30 @@ public class Intake extends SubsystemBase {
         } else {
             io.stopDeploy();
         }
-        if (DriverStation.isTeleopEnabled() && teleopRollerRequest != null)
+        if (RobotState.isTeleopEnabled() && teleopRollerRequest != null)
             rollerRequested = teleopRollerRequest.getAsBoolean();
-        boolean outtaking = DriverStation.isTeleopEnabled() && teleopOuttakeRequest.getAsBoolean();
+        boolean outtaking = RobotState.isTeleopEnabled() && teleopOuttakeRequest.getAsBoolean();
         boolean rollerPermitted = enabled && !pitCoastMode && (rollerRequested || outtaking);
         rollerTargetRPM = rollerPermitted ? (outtaking ? -IntakeConstants.ROLLER_RPM : IntakeConstants.ROLLER_RPM) : 0.0;
         io.setRollerRPM(rollerTargetRPM);
-        if (edu.wpi.first.wpilibj.RobotBase.isReal() && extensionNow < nextTelemetry) return;
+        if (org.wpilib.framework.RobotBase.isReal() && extensionNow < nextTelemetry) return;
         nextTelemetry = extensionNow + 0.5;
-        SmartDashboard.putNumber("Intake/DeployPositionRotations", inputs.deployPositionRotations);
-        SmartDashboard.putNumber("Intake/DeployRPM", inputs.deployVelocityRPS * 60.0);
-        SmartDashboard.putNumber("Intake/DeployTargetRPM", inputs.deployTargetRPS * 60.0);
-        SmartDashboard.putNumber("Intake/DeployTargetRotations", target);
-        SmartDashboard.putNumber("Intake/DeployAppliedVolts", inputs.deployAppliedVolts);
-        SmartDashboard.putNumber("Intake/DeployCurrentAmps", inputs.deployCurrentAmps);
-        SmartDashboard.putNumber("Intake/DeployStatorAmps", inputs.deployStatorCurrentAmps);
-        SmartDashboard.putNumber("Intake/LeftRollerPositionRotations", inputs.leftRollerPositionRotations);
-        SmartDashboard.putNumber("Intake/LeftRollerMotorRPM", inputs.rollerVelocityRPS * 60.0 * IntakeConstants.ROLLER_GEARING);
-        SmartDashboard.putNumber("Intake/LeftRollerMotorTargetRPM", rollerTargetRPM * IntakeConstants.ROLLER_GEARING);
-        SmartDashboard.putNumber("Intake/LeftRollerVolts", inputs.rollerAppliedVolts);
-        SmartDashboard.putNumber("Intake/LeftRollerSupplyAmps", inputs.leftRollerSupplyAmps);
-        SmartDashboard.putNumber("Intake/RightRollerPositionRotations", inputs.rightRollerPositionRotations);
-        SmartDashboard.putNumber("Intake/RightRollerMotorRPM", inputs.rightRollerVelocityRPS * 60.0 * IntakeConstants.ROLLER_GEARING);
-        SmartDashboard.putNumber("Intake/RightRollerMotorTargetRPM", rollerTargetRPM * IntakeConstants.ROLLER_GEARING);
-        SmartDashboard.putNumber("Intake/RightRollerVolts", inputs.rightRollerAppliedVolts);
-        SmartDashboard.putNumber("Intake/RightRollerSupplyAmps", inputs.rightRollerSupplyAmps);
+        Dashboard.putNumber("Intake/DeployPositionRotations", inputs.deployPositionRotations);
+        Dashboard.putNumber("Intake/DeployRPM", inputs.deployVelocityRPS * 60.0);
+        Dashboard.putNumber("Intake/DeployTargetRPM", inputs.deployTargetRPS * 60.0);
+        Dashboard.putNumber("Intake/DeployTargetRotations", target);
+        Dashboard.putNumber("Intake/DeployAppliedVolts", inputs.deployAppliedVolts);
+        Dashboard.putNumber("Intake/DeployCurrentAmps", inputs.deployCurrentAmps);
+        Dashboard.putNumber("Intake/DeployStatorAmps", inputs.deployStatorCurrentAmps);
+        Dashboard.putNumber("Intake/LeftRollerPositionRotations", inputs.leftRollerPositionRotations);
+        Dashboard.putNumber("Intake/LeftRollerMotorRPM", inputs.rollerVelocityRPS * 60.0 * IntakeConstants.ROLLER_GEARING);
+        Dashboard.putNumber("Intake/LeftRollerMotorTargetRPM", rollerTargetRPM * IntakeConstants.ROLLER_GEARING);
+        Dashboard.putNumber("Intake/LeftRollerVolts", inputs.rollerAppliedVolts);
+        Dashboard.putNumber("Intake/LeftRollerSupplyAmps", inputs.leftRollerSupplyAmps);
+        Dashboard.putNumber("Intake/RightRollerPositionRotations", inputs.rightRollerPositionRotations);
+        Dashboard.putNumber("Intake/RightRollerMotorRPM", inputs.rightRollerVelocityRPS * 60.0 * IntakeConstants.ROLLER_GEARING);
+        Dashboard.putNumber("Intake/RightRollerMotorTargetRPM", rollerTargetRPM * IntakeConstants.ROLLER_GEARING);
+        Dashboard.putNumber("Intake/RightRollerVolts", inputs.rightRollerAppliedVolts);
+        Dashboard.putNumber("Intake/RightRollerSupplyAmps", inputs.rightRollerSupplyAmps);
     }
 }

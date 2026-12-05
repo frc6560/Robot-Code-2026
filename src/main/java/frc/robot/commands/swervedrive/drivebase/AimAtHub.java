@@ -1,15 +1,19 @@
 package frc.robot.commands.swervedrive.drivebase;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.Alliance;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.Command;
 import frc.robot.Constants.DrivebaseConstants;
 import frc.robot.utility.shooting.AlliancePass;
 import frc.robot.Constants.FieldConstants;
@@ -23,9 +27,9 @@ import java.util.function.Supplier;
  */
 public class AimAtHub extends Command {
   private final SwerveSubsystem drivebase;
-  private final Supplier<ChassisSpeeds> driverSpeeds;
+  private final Supplier<ChassisVelocities> driverSpeeds;
   private final Supplier<Translation2d> releasePosition;
-  private final ChassisSpeeds commandedSpeeds = new ChassisSpeeds();
+  private final ChassisVelocities commandedSpeeds = new ChassisVelocities();
   private boolean atTarget;
   private double nextTelemetry;
 
@@ -40,11 +44,11 @@ public class AimAtHub extends Command {
               DrivebaseConstants.HUB_AIM_MAX_ANGULAR_SPEED_RAD_PER_SEC,
               DrivebaseConstants.HUB_AIM_MAX_ANGULAR_ACCELERATION_RAD_PER_SEC_SQ));
 
-  public AimAtHub(SwerveSubsystem drivebase, Supplier<ChassisSpeeds> driverSpeeds) {
+  public AimAtHub(SwerveSubsystem drivebase, Supplier<ChassisVelocities> driverSpeeds) {
     this(drivebase, driverSpeeds, () -> drivebase.getPose().getTranslation());
   }
 
-  public AimAtHub(SwerveSubsystem drivebase, Supplier<ChassisSpeeds> driverSpeeds,
+  public AimAtHub(SwerveSubsystem drivebase, Supplier<ChassisVelocities> driverSpeeds,
       Supplier<Translation2d> releasePosition) {
     this.drivebase = drivebase;
     this.releasePosition = releasePosition;
@@ -63,38 +67,38 @@ public class AimAtHub extends Command {
     nextTelemetry = 0.0;
     headingController.reset(
         drivebase.getPose().getRotation().getRadians(),
-        drivebase.getRobotVelocity().omegaRadiansPerSecond);
-    SmartDashboard.putBoolean("Hub Aim/Active", true);
-    SmartDashboard.putBoolean("HubAim/Active", true);
-    SmartDashboard.putBoolean("AutoTurn/Active", true);
+        drivebase.getRobotVelocity().omega);
+    Dashboard.putBoolean("Hub Aim/Active", true);
+    Dashboard.putBoolean("HubAim/Active", true);
+    Dashboard.putBoolean("AutoTurn/Active", true);
   }
 
   @Override
   public void execute() {
-    ChassisSpeeds speeds = driverSpeeds.get();
-    Optional<Alliance> alliance = DriverStation.getAlliance();
+    ChassisVelocities speeds = driverSpeeds.get();
+    Optional<Alliance> alliance = MatchState.getAlliance();
 
     if (alliance.isEmpty()) {
       atTarget = false;
       // Retain normal manual rotation if the Driver Station has not supplied an alliance.
       drivebase.driveFieldOriented(speeds);
-      double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
-      if (edu.wpi.first.wpilibj.RobotBase.isReal() && now < nextTelemetry) return;
+      double now = org.wpilib.system.Timer.getTimestamp();
+      if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
       nextTelemetry = now + 0.5;
-      SmartDashboard.putBoolean("Hub Aim/Has Alliance", false);
-      SmartDashboard.putBoolean("Hub Aim/At Target", false);
-      SmartDashboard.putBoolean("HubAim/HasAlliance", false);
-      SmartDashboard.putBoolean("HubAim/AtTarget", false);
+      Dashboard.putBoolean("Hub Aim/Has Alliance", false);
+      Dashboard.putBoolean("Hub Aim/At Target", false);
+      Dashboard.putBoolean("HubAim/HasAlliance", false);
+      Dashboard.putBoolean("HubAim/AtTarget", false);
       return;
     }
 
     Pose2d robotPose = drivebase.getPose();
     Translation2d hub =
-        alliance.get() == Alliance.Blue
+        alliance.get() == Alliance.BLUE
             ? FieldConstants.BLUE_HUB_CENTER
             : FieldConstants.RED_HUB_CENTER;
     Translation2d release = releasePosition.get();
-    boolean passing = DriverStation.isTeleopEnabled()
+    boolean passing = RobotState.isTeleopEnabled()
         && AlliancePass.outsideZone(alliance.get(), robotPose.getX());
     double targetHeading = passing ? AlliancePass.heading(alliance.get())
         : Math.atan2(hub.getY() - release.getY(), hub.getX() - release.getX());
@@ -102,7 +106,7 @@ public class AimAtHub extends Command {
         MathUtil.angleModulus(targetHeading - robotPose.getRotation().getRadians());
     double headingTolerance = passing ? AlliancePass.ANGLE_TOLERANCE
         : DrivebaseConstants.HUB_AIM_TOLERANCE_RADIANS;
-    double measuredOmega = drivebase.getRobotVelocity().omegaRadiansPerSecond;
+    double measuredOmega = drivebase.getRobotVelocity().omega;
     atTarget = isSettled(headingError, measuredOmega, headingTolerance, atTarget);
     double omega;
     if (Double.isFinite(headingError) && Math.abs(headingError) <= headingTolerance) {
@@ -117,34 +121,34 @@ public class AimAtHub extends Command {
     }
     // Keep a final safety bound even if PID feedback briefly exceeds the profile velocity.
     omega =
-        MathUtil.clamp(
+        Math.clamp(
             omega,
             -DrivebaseConstants.HUB_AIM_MAX_ANGULAR_SPEED_RAD_PER_SEC,
             DrivebaseConstants.HUB_AIM_MAX_ANGULAR_SPEED_RAD_PER_SEC);
 
-    commandedSpeeds.vxMetersPerSecond = speeds.vxMetersPerSecond;
-    commandedSpeeds.vyMetersPerSecond = speeds.vyMetersPerSecond;
-    commandedSpeeds.omegaRadiansPerSecond = omega;
+    commandedSpeeds.vx = speeds.vx;
+    commandedSpeeds.vy = speeds.vy;
+    commandedSpeeds.omega = omega;
     drivebase.driveFieldOriented(commandedSpeeds);
 
-    double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
-    if (edu.wpi.first.wpilibj.RobotBase.isReal() && now < nextTelemetry) return;
+    double now = org.wpilib.system.Timer.getTimestamp();
+    if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
     nextTelemetry = now + 0.5;
-    SmartDashboard.putBoolean("Hub Aim/Has Alliance", true);
-    SmartDashboard.putNumber("Hub Aim/Target Heading Deg", Math.toDegrees(targetHeading));
-    SmartDashboard.putNumber(
+    Dashboard.putBoolean("Hub Aim/Has Alliance", true);
+    Dashboard.putNumber("Hub Aim/Target Heading Deg", Math.toDegrees(targetHeading));
+    Dashboard.putNumber(
         "Hub Aim/Heading Error Deg",
         Math.toDegrees(headingError));
-    SmartDashboard.putNumber(
+    Dashboard.putNumber(
         "Hub Aim/Profile Velocity Deg Per Sec",
         Math.toDegrees(headingController.getSetpoint().velocity));
-    SmartDashboard.putBoolean("Hub Aim/At Target", atTarget);
+    Dashboard.putBoolean("Hub Aim/At Target", atTarget);
 
-    SmartDashboard.putBoolean("HubAim/AtTarget", atTarget);
-    SmartDashboard.putNumber("HubAim/HeadingErrorDeg", Math.toDegrees(headingError));
-    SmartDashboard.putNumber("Hub Aim/Measured Turn Rate Deg Per Sec", Math.toDegrees(measuredOmega));
-    SmartDashboard.putNumber("HubAim/MeasuredOmegaRadPerSec", measuredOmega);
-    SmartDashboard.putNumber("HubAim/CommandedOmegaRadPerSec", omega);
+    Dashboard.putBoolean("HubAim/AtTarget", atTarget);
+    Dashboard.putNumber("HubAim/HeadingErrorDeg", Math.toDegrees(headingError));
+    Dashboard.putNumber("Hub Aim/Measured Turn Rate Deg Per Sec", Math.toDegrees(measuredOmega));
+    Dashboard.putNumber("HubAim/MeasuredOmegaRadPerSec", measuredOmega);
+    Dashboard.putNumber("HubAim/CommandedOmegaRadPerSec", omega);
 
   }
 
@@ -167,16 +171,16 @@ public class AimAtHub extends Command {
   @Override
   public void end(boolean interrupted) {
     atTarget = false;
-    commandedSpeeds.vxMetersPerSecond = 0;
-    commandedSpeeds.vyMetersPerSecond = 0;
-    commandedSpeeds.omegaRadiansPerSecond = 0;
+    commandedSpeeds.vx = 0;
+    commandedSpeeds.vy = 0;
+    commandedSpeeds.omega = 0;
     drivebase.driveFieldOriented(commandedSpeeds);
-    SmartDashboard.putBoolean("Hub Aim/Active", false);
-    SmartDashboard.putBoolean("Hub Aim/At Target", false);
-    SmartDashboard.putBoolean("HubAim/Active", false);
-    SmartDashboard.putBoolean("HubAim/AtTarget", false);
-    SmartDashboard.putNumber("HubAim/CommandedOmegaRadPerSec", 0.0);
-    SmartDashboard.putBoolean("AutoTurn/Active", false);
-    SmartDashboard.putNumber("AutoTurn/CommandedOmegaRadPerSec", 0.0);
+    Dashboard.putBoolean("Hub Aim/Active", false);
+    Dashboard.putBoolean("Hub Aim/At Target", false);
+    Dashboard.putBoolean("HubAim/Active", false);
+    Dashboard.putBoolean("HubAim/AtTarget", false);
+    Dashboard.putNumber("HubAim/CommandedOmegaRadPerSec", 0.0);
+    Dashboard.putBoolean("AutoTurn/Active", false);
+    Dashboard.putNumber("AutoTurn/CommandedOmegaRadPerSec", 0.0);
   }
 }

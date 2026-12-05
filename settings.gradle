@@ -2,29 +2,27 @@ import org.gradle.internal.os.OperatingSystem
 
 pluginManagement {
     repositories {
+        String year = '2027_alpha7'
+        def os = OperatingSystem.current()
+        List<File> homes = []
+        if (os.isWindows()) {
+            homes.add(new File(System.getenv('PUBLIC') ?: 'C:\\Users\\Public', "wpilib/${year}"))
+        } else if (os.isLinux()) {
+            String dataHome = System.getenv('XDG_DATA_HOME')
+            if (!dataHome || !new File(dataHome).isAbsolute()) {
+                dataHome = new File(System.getProperty('user.home'), '.local/share').path
+            }
+            homes.add(new File(dataHome, "wpilib/${year}"))
+        } else {
+            homes.add(new File(System.getProperty('user.home'), ".wpilib/${year}"))
+            homes.add(new File(System.getProperty('user.home'), "wpilib/${year}"))
+        }
+        homes.each { home ->
+            maven { url = new File(home, 'maven') }
+        }
         mavenLocal()
         gradlePluginPortal()
-        String frcYear = '2026'
-        File frcHome
-        if (OperatingSystem.current().isWindows()) {
-            String publicFolder = System.getenv('PUBLIC')
-            if (publicFolder == null) {
-                publicFolder = "C:\\Users\\Public"
-            }
-            def homeRoot = new File(publicFolder, "wpilib")
-            frcHome = new File(homeRoot, frcYear)
-        } else {
-            def userFolder = System.getProperty("user.home")
-            def homeRoot = new File(userFolder, "wpilib")
-            frcHome = new File(homeRoot, frcYear)
-        }
-        def frcHomeMaven = new File(frcHome, 'maven')
-        maven {
-            name = 'frcHome'
-            url = frcHomeMaven
-        }
     }
 }
 
-Properties props = System.getProperties();
-props.setProperty("org.gradle.internal.native.headers.unresolved.dependencies.ignore", "true");
+rootProject.name = 'Robot-Code-Systemcore-2027'

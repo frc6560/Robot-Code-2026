@@ -1,12 +1,16 @@
 package frc.robot.commands.scoring;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.Command;
 import frc.robot.Constants;
 import frc.robot.commands.swervedrive.drivebase.AimAtHub;
 import frc.robot.subsystems.swervedrive.SwerveSubsystem;
@@ -25,7 +29,7 @@ public final class FuelShootCommand extends Command {
     private final Shooter shooter;
     private final Indexer indexer;
     private final Supplier<Pose2d> pose;
-    private final Supplier<ChassisSpeeds> velocity;
+    private final Supplier<ChassisVelocities> velocity;
     private final Command aim;
     private final BooleanSupplier aligned;
     private final BooleanSupplier pitCoast;
@@ -52,7 +56,7 @@ public final class FuelShootCommand extends Command {
     private final Shot shot = Shot.invalid();
 
     public FuelShootCommand(Shooter shooter, Indexer indexer, Supplier<Pose2d> pose,
-            Supplier<ChassisSpeeds> velocity, Command aim, BooleanSupplier aligned,
+            Supplier<ChassisVelocities> velocity, Command aim, BooleanSupplier aligned,
             BooleanSupplier pitCoast,
             FuelShotModel model, String calibrationStatus) {
         this(shooter, indexer, pose, velocity, aim, aligned, pitCoast, model,
@@ -61,7 +65,7 @@ public final class FuelShootCommand extends Command {
 
     /** Autonomous always requires a modeled trajectory, even if dashboard calibration is enabled. */
     public FuelShootCommand(Shooter shooter, Indexer indexer, Supplier<Pose2d> pose,
-            Supplier<ChassisSpeeds> velocity, Command aim, BooleanSupplier aligned,
+            Supplier<ChassisVelocities> velocity, Command aim, BooleanSupplier aligned,
             BooleanSupplier pitCoast, FuelShotModel model, String calibrationStatus,
             boolean autonomous, BooleanSupplier feedAllowed) {
         this.autonomous = autonomous;
@@ -76,7 +80,7 @@ public final class FuelShootCommand extends Command {
     /** Shared right-bumper/auto behavior: identical aim, trajectory, flywheel and indexer gates. */
     public static FuelShootCommand aimedShot(
             SwerveSubsystem drive, Shooter shooter, Indexer indexer,
-            Supplier<ChassisSpeeds> translation, BooleanSupplier pitCoast, FuelShotModel model,
+            Supplier<ChassisVelocities> translation, BooleanSupplier pitCoast, FuelShotModel model,
             String calibrationStatus, boolean autonomous) {
         var aim = new AimAtHub(drive, translation,
             () -> releasePosition(drive.getPose()));
@@ -92,10 +96,10 @@ public final class FuelShootCommand extends Command {
     }
 
     @Override public void initialize() {
-        calibrationMode = !autonomous && SmartDashboard.getBoolean("Fuel/Calibration Mode", false);
-        testRPM = SmartDashboard.getNumber("Fuel/Test Flywheel RPM", Constants.ShooterConstants.FIXED_SHOT_RPM);
+        calibrationMode = !autonomous && Dashboard.getBoolean("Fuel/Calibration Mode", false);
+        testRPM = Dashboard.getNumber("Fuel/Test Flywheel RPM", Constants.ShooterConstants.FIXED_SHOT_RPM);
         tunnelRPM = calibrationMode || model == null
-            ? SmartDashboard.getNumber("Fuel/Test Tunnel RPM", Constants.IndexerConstants.TUNNEL_RUNNING_RPM)
+            ? Dashboard.getNumber("Fuel/Test Tunnel RPM", Constants.IndexerConstants.TUNNEL_RUNNING_RPM)
             : model.calibration().tunnelRPM();
         feeding = false;
         readyToFeed = false;
@@ -111,26 +115,26 @@ public final class FuelShootCommand extends Command {
             readySince = Double.NaN;
         }
         Pose2d current = pose.get();
-        ChassisSpeeds speeds = velocity.get();
+        ChassisVelocities speeds = velocity.get();
         boolean finite = Double.isFinite(current.getX()) && Double.isFinite(current.getY())
             && Double.isFinite(current.getRotation().getRadians())
-            && Double.isFinite(speeds.vxMetersPerSecond) && Double.isFinite(speeds.vyMetersPerSecond)
-            && Double.isFinite(speeds.omegaRadiansPerSecond);
+            && Double.isFinite(speeds.vx) && Double.isFinite(speeds.vy)
+            && Double.isFinite(speeds.omega);
         // Do not send NaN into the heading controller or drivetrain.
         if (finite) aim.execute(); else aim.end(true);
-        var alliance = DriverStation.getAlliance();
-        Translation2d hub = alliance.orElse(DriverStation.Alliance.Blue) == DriverStation.Alliance.Blue
+        var alliance = MatchState.getAlliance();
+        Translation2d hub = alliance.orElse(Alliance.BLUE) == Alliance.BLUE
             ? Constants.FieldConstants.BLUE_HUB_CENTER : Constants.FieldConstants.RED_HUB_CENTER;
         double range = releasePosition(current).getDistance(hub);
         boolean passing = !autonomous && alliance.isPresent() && finite
             && AlliancePass.outsideZone(alliance.get(), current.getX());
-        boolean stationary = finite && Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond)
+        boolean stationary = finite && Math.hypot(speeds.vx, speeds.vy)
             <= FuelShotConfig.MAX_TRANSLATION_MPS;
         if (!passing && !calibrationMode && model != null && finite
-                && (!Double.isFinite(solvedRange) || (Timer.getFPGATimestamp() >= nextSolve && Math.abs(range - solvedRange) > 0.02))) {
+                && (!Double.isFinite(solvedRange) || (Timer.getTimestamp() >= nextSolve && Math.abs(range - solvedRange) > 0.02))) {
             model.solveInto(range, shot);
             solvedRange = range;
-            nextSolve = Timer.getFPGATimestamp() + 0.1;
+            nextSolve = Timer.getTimestamp() + 0.1;
         }
         boolean fixedRPM = !autonomous && (calibrationMode || model == null);
         // Accelerate while approaching; only the release gate waits for aim/position readiness.
@@ -138,7 +142,7 @@ public final class FuelShootCommand extends Command {
         boolean controlsValid = Double.isFinite(rpm) && rpm >= Constants.ShooterConstants.FLYWHEEL_IDLE_RPM
             && rpm <= Constants.ShooterConstants.MAX_RPM
             && Double.isFinite(tunnelRPM) && tunnelRPM > 0 && tunnelRPM <= 3000;
-        boolean ownZone = alliance.isPresent() && (alliance.get() == DriverStation.Alliance.Blue
+        boolean ownZone = alliance.isPresent() && (alliance.get() == Alliance.BLUE
             ? current.getX() < Constants.FieldConstants.BLUE_ZONE_X
             : current.getX() > Constants.FieldConstants.RED_ZONE_X);
         if (controlsValid && finite && !pitCoast.getAsBoolean() && modeEnabled()) {
@@ -162,7 +166,7 @@ public final class FuelShootCommand extends Command {
             : !passing && !fixedRPM && !model.scores(range, shooter.getCurrentRPM()) ? "Measured RPM outside scoring band"
             : "Ready";
         boolean rawReady = reason.equals("Ready");
-        double now = Timer.getFPGATimestamp();
+        double now = Timer.getTimestamp();
         if (!rawReady) readySince = Double.NaN;
         else if (!Double.isFinite(readySince)) readySince = now;
         readyToFeed = rawReady;
@@ -171,58 +175,58 @@ public final class FuelShootCommand extends Command {
         indexer.setTunnelRPM(feeding ? tunnelRPM : 0);
         String status = rawReady && !feeding ? "Settling" : reason;
         // Release gates run every loop; telemetry is limited to two updates per second.
-        if (edu.wpi.first.wpilibj.RobotBase.isReal() && now < nextTelemetry) return;
+        if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
         nextTelemetry = now + 0.5;
-        SmartDashboard.putNumber("Shooter/Applied Launch Speed Coefficient", launchSpeedCoefficient);
-        SmartDashboard.putBoolean("Fuel/Passing Mode", passing);
-        SmartDashboard.putString("Fuel/Mode", passing ? "Alliance wall pass" : fixedRPM
+        Dashboard.putNumber("Shooter/Applied Launch Speed Coefficient", launchSpeedCoefficient);
+        Dashboard.putBoolean("Fuel/Passing Mode", passing);
+        Dashboard.putString("Fuel/Mode", passing ? "Alliance wall pass" : fixedRPM
             ? (calibrationMode ? "Fixed RPM measurement" : "Fixed RPM (uncalibrated)") : "Formula trajectory");
-        SmartDashboard.putString("Fuel/Calibration Status", calibrationStatus);
-        SmartDashboard.putString("Fuel/Status", status);
+        Dashboard.putString("Fuel/Calibration Status", calibrationStatus);
+        Dashboard.putString("Fuel/Status", status);
         String trajectoryStatus = passing ? "Fixed RPM; alliance wall pass"
             : fixedRPM ? "Fixed RPM; trajectory model bypassed"
             : model == null ? "No trajectory model" : model.diagnostics().reason();
-        SmartDashboard.putString("Fuel/Trajectory Status", trajectoryStatus);
-        SmartDashboard.putString("Fuel/Trajectory/Status", trajectoryStatus);
+        Dashboard.putString("Fuel/Trajectory Status", trajectoryStatus);
+        Dashboard.putString("Fuel/Trajectory/Status", trajectoryStatus);
         if (!passing && !fixedRPM && model != null) {
             var diagnostic = model.diagnostics();
-            SmartDashboard.putNumber("Fuel/Trajectory/Sampled", diagnostic.sampled());
-            SmartDashboard.putNumber("Fuel/Trajectory/ReachedHeight", diagnostic.reachedHeight());
-            SmartDashboard.putNumber("Fuel/Trajectory/ClearedNearRim", diagnostic.clearedNearRim());
-            SmartDashboard.putNumber("Fuel/Trajectory/LandedInOpening", diagnostic.landedInOpening());
-            SmartDashboard.putNumber("Fuel/Trajectory/PassedEntryAngle", diagnostic.passedEntryAngle());
+            Dashboard.putNumber("Fuel/Trajectory/Sampled", diagnostic.sampled());
+            Dashboard.putNumber("Fuel/Trajectory/ReachedHeight", diagnostic.reachedHeight());
+            Dashboard.putNumber("Fuel/Trajectory/ClearedNearRim", diagnostic.clearedNearRim());
+            Dashboard.putNumber("Fuel/Trajectory/LandedInOpening", diagnostic.landedInOpening());
+            Dashboard.putNumber("Fuel/Trajectory/PassedEntryAngle", diagnostic.passedEntryAngle());
         }
-        SmartDashboard.putBoolean("Fuel/Feeding", feeding);
-        SmartDashboard.putNumber("Fuel/Range M", range);
-        SmartDashboard.putNumber("Fuel/Target RPM", rpm);
-        SmartDashboard.putNumber("Fuel/Measured RPM", shooter.getCurrentRPM());
-        SmartDashboard.putNumber("Fuel/Tunnel Target RPM", feeding ? tunnelRPM : 0);
-        SmartDashboard.putNumber("Fuel/Minimum Scoring RPM", shot.minimumRPM());
-        SmartDashboard.putNumber("Fuel/Maximum Scoring RPM", shot.maximumRPM());
+        Dashboard.putBoolean("Fuel/Feeding", feeding);
+        Dashboard.putNumber("Fuel/Range M", range);
+        Dashboard.putNumber("Fuel/Target RPM", rpm);
+        Dashboard.putNumber("Fuel/Measured RPM", shooter.getCurrentRPM());
+        Dashboard.putNumber("Fuel/Tunnel Target RPM", feeding ? tunnelRPM : 0);
+        Dashboard.putNumber("Fuel/Minimum Scoring RPM", shot.minimumRPM());
+        Dashboard.putNumber("Fuel/Maximum Scoring RPM", shot.maximumRPM());
         // Record each gate independently: Status shows the first blocker, not all blockers.
-        SmartDashboard.putBoolean("Fuel/Readiness/AllianceKnown", alliance.isPresent());
-        SmartDashboard.putBoolean("Fuel/Readiness/PoseAndVelocityFinite", finite);
-        SmartDashboard.putBoolean("Fuel/Readiness/InOwnZone", ownZone);
-        SmartDashboard.putBoolean("Fuel/Readiness/ShotReachable", fixedRPM || shot.valid());
-        SmartDashboard.putBoolean("Fuel/Readiness/SettingsValid", controlsValid);
-        SmartDashboard.putBoolean("Fuel/Readiness/StoppedTranslating", stationary);
-        SmartDashboard.putBoolean("Fuel/Readiness/Aimed", aligned.getAsBoolean());
-        SmartDashboard.putBoolean("Fuel/Readiness/TunnelReady", indexer.isTunnelReady());
-        SmartDashboard.putBoolean("Fuel/Readiness/FlywheelReady", shooter.isHardwareReady());
-        SmartDashboard.putBoolean("Fuel/Readiness/FlywheelAtSpeed", shooter.atTarget()
+        Dashboard.putBoolean("Fuel/Readiness/AllianceKnown", alliance.isPresent());
+        Dashboard.putBoolean("Fuel/Readiness/PoseAndVelocityFinite", finite);
+        Dashboard.putBoolean("Fuel/Readiness/InOwnZone", ownZone);
+        Dashboard.putBoolean("Fuel/Readiness/ShotReachable", fixedRPM || shot.valid());
+        Dashboard.putBoolean("Fuel/Readiness/SettingsValid", controlsValid);
+        Dashboard.putBoolean("Fuel/Readiness/StoppedTranslating", stationary);
+        Dashboard.putBoolean("Fuel/Readiness/Aimed", aligned.getAsBoolean());
+        Dashboard.putBoolean("Fuel/Readiness/TunnelReady", indexer.isTunnelReady());
+        Dashboard.putBoolean("Fuel/Readiness/FlywheelReady", shooter.isHardwareReady());
+        Dashboard.putBoolean("Fuel/Readiness/FlywheelAtSpeed", shooter.atTarget()
             && shooter.withinTolerance(FuelShotConfig.RPM_TOLERANCE));
-        SmartDashboard.putBoolean("Fuel/Feeding", feeding);
-        SmartDashboard.putBoolean("Fuel/CalibrationMode", calibrationMode);
-        SmartDashboard.putNumber("Fuel/RangeMeters", range);
-        SmartDashboard.putNumber("Fuel/TargetRPM", rpm);
-        SmartDashboard.putNumber("Fuel/MeasuredRPM", shooter.getCurrentRPM());
-        SmartDashboard.putNumber("Fuel/FlightSeconds", shot.flightSeconds());
-        SmartDashboard.putNumber("Fuel/TunnelMeasuredRPM", indexer.getTunnelRPM());
-        SmartDashboard.putNumber("Fuel/TunnelRequestedRPM", feeding ? tunnelRPM : 0);
+        Dashboard.putBoolean("Fuel/Feeding", feeding);
+        Dashboard.putBoolean("Fuel/CalibrationMode", calibrationMode);
+        Dashboard.putNumber("Fuel/RangeMeters", range);
+        Dashboard.putNumber("Fuel/TargetRPM", rpm);
+        Dashboard.putNumber("Fuel/MeasuredRPM", shooter.getCurrentRPM());
+        Dashboard.putNumber("Fuel/FlightSeconds", shot.flightSeconds());
+        Dashboard.putNumber("Fuel/TunnelMeasuredRPM", indexer.getTunnelRPM());
+        Dashboard.putNumber("Fuel/TunnelRequestedRPM", feeding ? tunnelRPM : 0);
     }
 
     private boolean modeEnabled() {
-        return autonomous ? DriverStation.isAutonomousEnabled() : DriverStation.isTeleopEnabled();
+        return autonomous ? RobotState.isAutonomousEnabled() : RobotState.isTeleopEnabled();
     }
 
     @Override public void end(boolean interrupted) {
@@ -231,7 +235,7 @@ public final class FuelShootCommand extends Command {
         aim.end(interrupted);
         indexer.stop(); shooter.stop();
         readySince = Double.NaN;
-        SmartDashboard.putBoolean("Fuel/Feeding", false);
-        SmartDashboard.putString("Fuel/Status", "Released");
+        Dashboard.putBoolean("Fuel/Feeding", false);
+        Dashboard.putString("Fuel/Status", "Released");
     }
 }

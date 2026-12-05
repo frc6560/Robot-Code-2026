@@ -3,14 +3,14 @@ package frc.robot.subsystems.intake;
 import static org.junit.jupiter.api.Assertions.*;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import edu.wpi.first.hal.HAL;
+import org.wpilib.hardware.hal.HAL;
 import frc.robot.Constants.IntakeConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class IntakeRollerConfigurationTest {
     @BeforeAll static void initializeHal() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
     }
 
     @Test void independentRollersHaveOppositeConfiguredPositiveDirections() {

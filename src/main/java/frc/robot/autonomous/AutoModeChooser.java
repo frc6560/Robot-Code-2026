@@ -1,12 +1,12 @@
 package frc.robot.autonomous;
 
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.command2.Command;
 import java.util.function.BiFunction;
 
 /** Primary competition paths plus a clearly labeled backup. */
 public class AutoModeChooser {
-    private final SendableChooser<Command> autoChooser = new SendableChooser<>();
+    private final Selectable<Command> autoChooser = new Selectable<>();
 
     public AutoModeChooser(AutoCommands factory, BiFunction<String, Boolean, Command> competitionAuto, Command backup) {
         var choices = new java.util.LinkedHashMap<String, Command>();
@@ -16,11 +16,11 @@ public class AutoModeChooser {
         choices.put("Red Left", competitionAuto.apply("non-human", true));
         choices.put("Red Center", competitionAuto.apply("hub", true));
         choices.put("Red Right", competitionAuto.apply("human", true));
-        choices.forEach(autoChooser::addOption);
-        autoChooser.setDefaultOption("Blue Center", choices.get("Blue Center"));
-        autoChooser.addOption("Backup - Back Up and Shoot", backup);
-        autoChooser.addOption("Idle", factory.getNoAuto());
+        choices.forEach(autoChooser::add);
+        autoChooser.addDefault("Blue Center", choices.get("Blue Center"));
+        autoChooser.add("Backup - Back Up and Shoot", backup);
+        autoChooser.add("Idle", factory.getNoAuto());
     }
 
-    public SendableChooser<Command> getAutoChooser() { return autoChooser; }
+    public Selectable<Command> getAutoChooser() { return autoChooser; }
 }

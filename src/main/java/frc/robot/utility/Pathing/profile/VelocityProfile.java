@@ -11,7 +11,7 @@ package frc.robot.utility.Pathing.profile;
  * cap that cannot accelerate faster than a_max; then a backward pass bounded by v_end that
  * cannot decelerate faster than a_max. The pointwise min of the two is the feasible profile.
  *
- * <p>Unlike the raw {@link edu.wpi.first.math.trajectory.TrapezoidProfile}, this plans the
+ * <p>Unlike the raw {@link org.wpilib.math.trajectory.TrapezoidProfile}, this plans the
  * curvature-aware decel ahead of a corner instead of clamping reactively (which silently
  * violates the accel cap).
  *

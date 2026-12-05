@@ -2,16 +2,20 @@ package frc.robot.commands.scoring;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import edu.wpi.first.hal.AllianceStationID;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.Filesystem;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.system.Filesystem;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.Constants;
 import frc.robot.autonomous.AutoCommands;
 import frc.robot.lib.BLine.Path;
@@ -35,7 +39,7 @@ class BackUpAndShootCommandTest {
     boolean indexerReady;
 
     @BeforeAll static void initialize() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
         drive = new SwerveSubsystem(new File(Filesystem.getDeployDirectory(), "swerve/falcon"));
     }
 
@@ -43,13 +47,13 @@ class BackUpAndShootCommandTest {
         SimHooks.pauseTiming();
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);
-        DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();
-        SmartDashboard.putNumber(LaunchSpeedTuning.REQUEST_KEY, 1.0);
+        Dashboard.putNumber(LaunchSpeedTuning.REQUEST_KEY, 1.0);
         // These dashboard settings must never bypass the autonomous trajectory checks.
-        SmartDashboard.putBoolean("Fuel/Calibration Mode", true);
+        Dashboard.putBoolean("Fuel/Calibration Mode", true);
         shooter = new Shooter(new ShooterIO() {}) {
             @Override public boolean atTarget() { return true; }
             @Override public boolean isHardwareReady() { return true; }
@@ -80,7 +84,7 @@ class BackUpAndShootCommandTest {
         }
     }
 
-    String phase() { return SmartDashboard.getString("Auto/Back Up and Shoot/Phase", ""); }
+    String phase() { return Dashboard.getString("Auto/Back Up and Shoot/Phase", ""); }
 
     @Test void bLineRetreatsExactlyTwoMetersBeforeUnloadingAndCanBeReused() {
         pose(0.8);
@@ -122,8 +126,8 @@ class BackUpAndShootCommandTest {
 
     @Test void plannerUsesFixedDistanceOnBothAlliancesWithoutFieldRejection() {
         var model = new FuelShotModel(LaunchCalibration.ideal());
-        for (var alliance : DriverStation.Alliance.values()) {
-            boolean blue = alliance == DriverStation.Alliance.Blue;
+        for (var alliance : Alliance.values()) {
+            boolean blue = alliance == Alliance.BLUE;
             var hub = blue ? Constants.FieldConstants.BLUE_HUB_CENTER : Constants.FieldConstants.RED_HUB_CENTER;
             var start = new Pose2d(hub.getX() + (blue ? -0.8 : 0.8), hub.getY(), new Rotation2d());
             var end = BackUpAndShootCommand.findRetreatEnd(start, alliance);
@@ -132,7 +136,7 @@ class BackUpAndShootCommandTest {
             assertTrue(model.solve(FuelShootCommand.releasePosition(end).getDistance(hub)).valid());
         }
         var tooCloseToWall = new Pose2d(1.0, 4.03, new Rotation2d());
-        var beyondWall = BackUpAndShootCommand.findRetreatEnd(tooCloseToWall, DriverStation.Alliance.Blue);
+        var beyondWall = BackUpAndShootCommand.findRetreatEnd(tooCloseToWall, Alliance.BLUE);
         assertNotNull(beyondWall);
         assertEquals(-1.0, beyondWall.getX(), 1e-9);
     }
@@ -146,20 +150,20 @@ class BackUpAndShootCommandTest {
         assertFalse(command.isFinished());
         assertEquals("RETREAT", phase());
         assertNotNull(plannedPath);
-        assertEquals("", SmartDashboard.getString("Auto/Back Up and Shoot/Abort Reason", ""));
+        assertEquals("", Dashboard.getString("Auto/Back Up and Shoot/Abort Reason", ""));
         assertEquals(start.translationTarget().translation().getX() - 2, plannedPath.getTranslations().get(1).getX(), 1e-6);
         assertEquals(start.translationTarget().translation().getY(), plannedPath.getTranslations().get(1).getY(), 1e-6);
         assertEquals(0, indexer.getTunnelTargetRPM());
     }
 
     @Test void unknownAllianceAbortsAndDisableAndPitStillStop() {
-        DriverStationSim.setAllianceStationId(AllianceStationID.Unknown);
+        DriverStationSim.setAllianceStationId(AllianceStationID.UNKNOWN);
         DriverStationSim.notifyNewData();
         drive.resetOdometry(new Pose2d(-1, -1, new Rotation2d()));
         command.initialize(); cycles(1);
         assertEquals("ABORTED", phase());
         command.end(true);
-        DriverStationSim.setAllianceStationId(AllianceStationID.Blue1);
+        DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
         DriverStationSim.notifyNewData();
         pose(0.8);
         command.initialize(); pit = true; cycles(1);
@@ -174,10 +178,10 @@ class BackUpAndShootCommandTest {
     }
 
     @Test void retreatKeepsYAndHeadingOnBothAlliances() {
-        for (var alliance : DriverStation.Alliance.values()) {
+        for (var alliance : Alliance.values()) {
             var pose = new Pose2d(8, 2, Rotation2d.fromDegrees(73));
             var end = BackUpAndShootCommand.findRetreatEnd(pose, alliance);
-            assertEquals(pose.getX() + (alliance == DriverStation.Alliance.Blue ? -2 : 2), end.getX(), 1e-9);
+            assertEquals(pose.getX() + (alliance == Alliance.BLUE ? -2 : 2), end.getX(), 1e-9);
             assertEquals(pose.getY(), end.getY(), 1e-9);
             assertEquals(pose.getRotation(), end.getRotation());
         }

@@ -1,7 +1,11 @@
 package frc.robot.autonomous;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.command2.Command;
 import frc.robot.commands.scoring.FuelShootCommand;
 import frc.robot.lib.BLine.FollowPath;
 import frc.robot.subsystems.indexer.Indexer;
@@ -53,7 +57,7 @@ public final class EventPathAuto extends Command {
     public boolean isFeeding() { return shooting && shoot.isFeeding(); }
 
     @Override public void execute() {
-        if (!DriverStation.isAutonomousEnabled() || pitCoast.getAsBoolean()) {
+        if (!RobotState.isAutonomousEnabled() || pitCoast.getAsBoolean()) {
             stopMechanisms();
             return;
         }
@@ -88,7 +92,7 @@ public final class EventPathAuto extends Command {
     }
 
     @Override public boolean isFinished() {
-        return !DriverStation.isAutonomousEnabled() || pitCoast.getAsBoolean();
+        return !RobotState.isAutonomousEnabled() || pitCoast.getAsBoolean();
     }
 
     @Override public void end(boolean interrupted) {

@@ -1,15 +1,15 @@
 package frc.robot.autonomous;
 
 import static org.junit.jupiter.api.Assertions.*;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.math.MathUtil;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.util.MathUtil;
 import frc.robot.Constants.FieldConstants;
 import frc.robot.lib.BLine.Path;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class CompetitionPathTest {
-    @BeforeAll static void initialize() { assertTrue(HAL.initialize(500, 0)); }
+    @BeforeAll static void initialize() { assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting(); }
 
     @Test void allRedTargetsAreHalfTurnRotationsWithEventsAndConstraintsPreserved() {
         for (String name : new String[] {"hub", "human", "non-human"}) {

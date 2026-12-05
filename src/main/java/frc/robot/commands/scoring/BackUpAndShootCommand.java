@@ -1,13 +1,17 @@
 package frc.robot.commands.scoring;
 
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
+import frc.robot.utility.Dashboard;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
 import frc.robot.commands.swervedrive.drivebase.AimAtHub;
 import frc.robot.lib.BLine.FollowPath;
 import frc.robot.lib.BLine.Path;
@@ -43,7 +47,7 @@ public final class BackUpAndShootCommand extends Command {
     private Translation2d retreatDirection;
     private FollowPath retreat;
     private boolean retreatActive;
-    private DriverStation.Alliance alliance;
+    private Alliance alliance;
     private double previousTime, feedSeconds;
 
     public BackUpAndShootCommand(SwerveSubsystem drive, Shooter shooter, Indexer indexer,
@@ -54,7 +58,7 @@ public final class BackUpAndShootCommand extends Command {
         this.indexer = indexer;
         this.pitCoast = pitCoast;
         this.pathFactory = pathFactory;
-        aim = new AimAtHub(drive, ChassisSpeeds::new,
+        aim = new AimAtHub(drive, ChassisVelocities::new,
             () -> FuelShootCommand.releasePosition(drive.getPose()));
         // This command selects either B-Line or hub aim as the drivetrain owner each cycle.
         // FuelShootCommand retains every release gate, but does not issue a second drive output.
@@ -69,8 +73,8 @@ public final class BackUpAndShootCommand extends Command {
         phase = Phase.PREPARE;
         abortReason = "";
         start = drive.getPose();
-        alliance = DriverStation.getAlliance().orElse(null);
-        previousTime = Timer.getFPGATimestamp();
+        alliance = MatchState.getAlliance().orElse(null);
+        previousTime = Timer.getTimestamp();
         nextTelemetry = previousTime + 0.5;
         feedSeconds = 0;
         retreat = null;
@@ -81,18 +85,18 @@ public final class BackUpAndShootCommand extends Command {
     }
 
     @Override public void execute() {
-        double now = Timer.getFPGATimestamp();
-        double dt = MathUtil.clamp(now - previousTime, 0, 0.05);
+        double now = Timer.getTimestamp();
+        double dt = Math.clamp(now - previousTime, 0, 0.05);
         previousTime = now;
         Pose2d pose = drive.getPose();
-        ChassisSpeeds measured = drive.getRobotVelocity();
+        ChassisVelocities measured = drive.getRobotVelocity();
         boolean finite = Double.isFinite(pose.getX()) && Double.isFinite(pose.getY())
             && Double.isFinite(pose.getRotation().getRadians())
-            && Double.isFinite(measured.vxMetersPerSecond)
-            && Double.isFinite(measured.vyMetersPerSecond)
-            && Double.isFinite(measured.omegaRadiansPerSecond);
+            && Double.isFinite(measured.vx)
+            && Double.isFinite(measured.vy)
+            && Double.isFinite(measured.omega);
         String blocked = alliance == null ? "Driver Station alliance unknown"
-            : !DriverStation.isAutonomousEnabled() ? "Autonomous is not enabled"
+            : !RobotState.isAutonomousEnabled() ? "Autonomous is not enabled"
             : pitCoast.getAsBoolean() ? "Pit coast is enabled"
             : !finite ? "Invalid pose or velocity" : "";
         if (!blocked.isEmpty()) {
@@ -137,26 +141,26 @@ public final class BackUpAndShootCommand extends Command {
             phase = Phase.DONE;
             stop(false);
         }
-        if (phase == Phase.DONE || !edu.wpi.first.wpilibj.RobotBase.isReal() || now >= nextTelemetry) {
+        if (phase == Phase.DONE || !org.wpilib.framework.RobotBase.isReal() || now >= nextTelemetry) {
             nextTelemetry = now + 0.5;
             publish();
         }
     }
 
     /** Always produce the fixed retreat, without field, zone, or predicted-shot rejection. */
-    static Pose2d findRetreatEnd(Pose2d start, DriverStation.Alliance alliance) {
+    static Pose2d findRetreatEnd(Pose2d start, Alliance alliance) {
         return new Pose2d(retreatEndPosition(start, alliance), start.getRotation());
     }
 
-    private static Translation2d retreatEndPosition(Pose2d start, DriverStation.Alliance alliance) {
-        double dx = alliance == DriverStation.Alliance.Blue
+    private static Translation2d retreatEndPosition(Pose2d start, Alliance alliance) {
+        double dx = alliance == Alliance.BLUE
             ? -RETREAT_DISTANCE_METERS : RETREAT_DISTANCE_METERS;
         return start.getTranslation().plus(new Translation2d(dx, 0));
     }
 
     private double measuredSpeed() {
-        ChassisSpeeds speed = drive.getRobotVelocity();
-        return Math.hypot(speed.vxMetersPerSecond, speed.vyMetersPerSecond);
+        ChassisVelocities speed = drive.getRobotVelocity();
+        return Math.hypot(speed.vx, speed.vy);
     }
 
     private double retreatProgress() {
@@ -178,23 +182,23 @@ public final class BackUpAndShootCommand extends Command {
         }
         aim.end(interrupted);
         shot.end(interrupted);
-        drive.setChassisSpeeds(new ChassisSpeeds());
+        drive.setChassisVelocities(new ChassisVelocities());
     }
 
     private void publish() {
-        SmartDashboard.putString("Auto/Back Up and Shoot/Phase", phase.name());
-        SmartDashboard.putString("Auto/Back Up and Shoot/Abort Reason", abortReason);
-        SmartDashboard.putNumberArray("Auto/Back Up and Shoot/Start Pose",
+        Dashboard.putString("Auto/Back Up and Shoot/Phase", phase.name());
+        Dashboard.putString("Auto/Back Up and Shoot/Abort Reason", abortReason);
+        Dashboard.putNumberArray("Auto/Back Up and Shoot/Start Pose",
             new double[] {start.getX(), start.getY(), start.getRotation().getDegrees()});
         if (alliance != null) {
             Translation2d planned = retreatEndPosition(start, alliance);
             if (planned != null) {
-                SmartDashboard.putNumber("Auto/Back Up and Shoot/Planned End X", planned.getX());
-                SmartDashboard.putNumber("Auto/Back Up and Shoot/Planned End Y", planned.getY());
+                Dashboard.putNumber("Auto/Back Up and Shoot/Planned End X", planned.getX());
+                Dashboard.putNumber("Auto/Back Up and Shoot/Planned End Y", planned.getY());
             }
         }
-        SmartDashboard.putNumber("Auto/Back Up and Shoot/Feed Seconds", feedSeconds);
-        SmartDashboard.putNumber("Auto/Back Up and Shoot/Retreat Meters", retreatProgress());
+        Dashboard.putNumber("Auto/Back Up and Shoot/Feed Seconds", feedSeconds);
+        Dashboard.putNumber("Auto/Back Up and Shoot/Retreat Meters", retreatProgress());
     }
 
     @Override public boolean isFinished() { return phase == Phase.DONE || phase == Phase.ABORTED; }

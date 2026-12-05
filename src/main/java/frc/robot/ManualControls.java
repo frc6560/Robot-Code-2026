@@ -1,6 +1,6 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.Joystick;
+import org.wpilib.driverstation.Joystick;
 
 /** Button-board controls still used alongside the driver Xbox controller. */
 public class ManualControls {

@@ -1,6 +1,6 @@
 package frc.robot.utility.Pathing.obstacle;
 
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 import java.util.ArrayList;
 import java.util.Arrays;

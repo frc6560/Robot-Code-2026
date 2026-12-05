@@ -6,6 +6,9 @@ public interface ShooterIO {
         public boolean leaderConnected = false;
         public boolean followerConnected = false;
 
+        /** Supply voltage measured by the motor controller; independent of controller-board HAL. */
+        public double supplyVoltage = 0.0;
+
         /** Flywheel (mechanism side) velocity. */
         public double velocityRadsPerSec = 0.0;
 

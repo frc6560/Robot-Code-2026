@@ -1,9 +1,9 @@
 package frc.robot.utility;
 
-import edu.wpi.first.wpilibj.Joystick;
-import edu.wpi.first.wpilibj.XboxController;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
-import edu.wpi.first.wpilibj2.command.Subsystem;
+import org.wpilib.driverstation.Joystick;
+import org.wpilib.driverstation.XboxController;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Subsystem;
 
 /**
  * The `PovNumberStepper` class provides a utility for stepping up or down a
@@ -81,8 +81,18 @@ public class PovNumberStepper {
      * If the POV button is pressed in the specified direction, the number stepper
      * will be stepped up or down accordingly.
      */
+    private int readPovDegrees() {
+        if (joystick != null) {
+            return joystick.getPOV().getAngle()
+                .map(a -> Math.floorMod((int) Math.round(a.getDegrees()), 360)).orElse(-1);
+        }
+        int x = (xbox.getDpadRightButton() ? 1 : 0) - (xbox.getDpadLeftButton() ? 1 : 0);
+        int y = (xbox.getDpadUpButton() ? 1 : 0) - (xbox.getDpadDownButton() ? 1 : 0);
+        return x == 0 && y == 0 ? -1 : Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(x, y))), 360);
+    }
+
     private void update() {
-        int pov = joystick != null ? joystick.getPOV() : xbox.getPOV();
+        int pov = readPovDegrees();
 
         if (lastPov == -1) {
             if (direction == PovDirection.VERTICAL) {
