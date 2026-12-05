@@ -1,6 +1,6 @@
 package frc.robot.utility.shooting;
 
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import frc.robot.utility.Dashboard;
 
 /** Fixed launch-speed scale. Dashboard and legacy saved preferences never select this value. */
 public final class LaunchSpeedTuning {
@@ -14,12 +14,12 @@ public final class LaunchSpeedTuning {
 
     public static void initialize() {
         publish();
-        SmartDashboard.getEntry(REQUEST_KEY).clearPersistent();
+        Dashboard.getEntry(REQUEST_KEY).clearPersistent();
     }
 
     /** The same fixed scale applies before shooting, while disabled, and during every shot. */
     public static double update() {
-        double now = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+        double now = org.wpilib.system.Timer.getTimestamp();
         if (now >= nextTelemetry) {
             nextTelemetry = now + 0.5;
             publish();
@@ -28,9 +28,9 @@ public final class LaunchSpeedTuning {
     }
 
     private static void publish() {
-        SmartDashboard.putNumber(REQUEST_KEY, DEFAULT_COEFFICIENT);
-        SmartDashboard.putString("Shooter/Launch Speed Coefficient Status",
+        Dashboard.putNumber(REQUEST_KEY, DEFAULT_COEFFICIENT);
+        Dashboard.putString("Shooter/Launch Speed Coefficient Status",
             "Fixed in code: 1.025; dashboard edits ignored");
-        SmartDashboard.putNumber("Fuel/Tuning/AppliedCoefficient", DEFAULT_COEFFICIENT);
+        Dashboard.putNumber("Fuel/Tuning/AppliedCoefficient", DEFAULT_COEFFICIENT);
     }
 }

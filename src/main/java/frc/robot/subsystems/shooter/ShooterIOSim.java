@@ -1,8 +1,9 @@
 package frc.robot.subsystems.shooter;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.wpilibj.simulation.FlywheelSim;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.system.Models;
+import org.wpilib.simulation.FlywheelSim;
+import org.wpilib.system.RobotController;
 import frc.robot.Constants.ShooterConstants;
 
 public class ShooterIOSim implements ShooterIO {
@@ -14,7 +15,7 @@ public class ShooterIOSim implements ShooterIO {
     public ShooterIOSim() {
         // FLYWHEEL_GEARBOX already carries the reduction, so the plant is built at 1:1.
         flywheelSim = new FlywheelSim(
-            LinearSystemId.createFlywheelSystem(
+            Models.flywheelFromPhysicalConstants(
                 ShooterConstants.FLYWHEEL_GEARBOX,
                 ShooterConstants.FLYWHEEL_MOI,
                 1.0
@@ -23,17 +24,32 @@ public class ShooterIOSim implements ShooterIO {
         );
     }
 
+    /** A launched ball draws translation/spin energy from the actual simulated wheel. */
+    public void removeEnergy(double joules) {
+        if (!Double.isFinite(joules) || joules < 0)
+            throw new IllegalArgumentException("Shot energy must be finite and nonnegative");
+        double speed = flywheelSim.getAngularVelocity();
+        double remaining = Math.max(0, speed * speed - 2 * joules / ShooterConstants.FLYWHEEL_MOI);
+        flywheelSim.setAngularVelocity(Math.copySign(Math.sqrt(remaining), speed));
+    }
+
+    /** Immediate plant state, including any ball strike since the last subsystem input sample. */
+    public double getRPM() {
+        return flywheelSim.getAngularVelocity() * 60.0 / (2.0 * Math.PI);
+    }
+
     @Override
     public void updateInputs(ShooterIOInputs inputs) {
         flywheelSim.setInputVoltage(appliedVolts);
         flywheelSim.update(0.02);
 
-        double velocityRadsPerSec = flywheelSim.getAngularVelocityRadPerSec();
+        double velocityRadsPerSec = flywheelSim.getAngularVelocity();
         double motorRPS = velocityRadsPerSec / (2.0 * Math.PI) / ShooterConstants.FLYWHEEL_GEAR_RATIO;
         positionRotations += motorRPS * 0.02;
         double currentPerMotor =
-            Math.abs(flywheelSim.getCurrentDrawAmps()) / ShooterConstants.FLYWHEEL_MOTOR_COUNT;
+            Math.abs(flywheelSim.getCurrentDraw()) / ShooterConstants.FLYWHEEL_MOTOR_COUNT;
 
+        inputs.supplyVoltage = RobotController.getBatteryVoltage();
         inputs.leaderConnected = true;
         inputs.followerConnected = true;
         inputs.velocityRadsPerSec = velocityRadsPerSec;
@@ -53,8 +69,8 @@ public class ShooterIOSim implements ShooterIO {
 
     @Override
     public void applyOutputs(ShooterIOOutputs outputs) {
-        double velocity = flywheelSim.getAngularVelocityRadPerSec();
-        double backEmf = velocity / ShooterConstants.FLYWHEEL_GEARBOX.KvRadPerSecPerVolt;
+        double velocity = flywheelSim.getAngularVelocity();
+        double backEmf = velocity / ShooterConstants.FLYWHEEL_GEARBOX.Kv;
         double volts = switch (outputs.mode) {
             case VELOCITY -> {
                 double errorMotorRPS = (outputs.velocityRadsPerSec - velocity)
@@ -68,8 +84,8 @@ public class ShooterIOSim implements ShooterIO {
 
         // Mirror the Talon's stator limit so the sim can't spin up faster than the real thing.
         double currentHeadroom = ShooterConstants.FLYWHEEL_STATOR_CURRENT_LIMIT
-            * ShooterConstants.FLYWHEEL_MOTOR_COUNT * ShooterConstants.FLYWHEEL_GEARBOX.rOhms;
-        volts = MathUtil.clamp(volts, backEmf - currentHeadroom, backEmf + currentHeadroom);
-        appliedVolts = MathUtil.clamp(volts, -12.0, 12.0);
+            * ShooterConstants.FLYWHEEL_MOTOR_COUNT * ShooterConstants.FLYWHEEL_GEARBOX.R;
+        volts = Math.clamp(volts, backEmf - currentHeadroom, backEmf + currentHeadroom);
+        appliedVolts = Math.clamp(volts, -12.0, 12.0);
     }
 }

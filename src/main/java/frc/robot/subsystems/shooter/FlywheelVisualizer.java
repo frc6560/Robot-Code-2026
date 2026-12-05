@@ -1,12 +1,12 @@
 package frc.robot.subsystems.shooter;
 
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.wpilibj.simulation.RoboRioSim;
-import edu.wpi.first.wpilibj.util.Color8Bit;
-import edu.wpi.first.wpilibj.smartdashboard.Mechanism2d;
-import edu.wpi.first.wpilibj.smartdashboard.MechanismLigament2d;
-import edu.wpi.first.wpilibj.smartdashboard.MechanismRoot2d;
+import frc.robot.utility.Dashboard;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.util.Color8Bit;
+import org.wpilib.smartdashboard.Mechanism2d;
+import org.wpilib.smartdashboard.MechanismLigament2d;
+import org.wpilib.smartdashboard.MechanismRoot2d;
 
 /**
  * Drives a spinning-wheel Mechanism2d from a physical model of the tube flywheel,
@@ -122,7 +122,7 @@ public class FlywheelVisualizer {
   private Phase phase = Phase.IDLING;
 
   public FlywheelVisualizer() {
-    SmartDashboard.putData("Flywheel/Mechanism", mechanism);
+    Dashboard.putData("Flywheel/Mechanism", mechanism);
     double outerRadius = WHEEL_DIAMETER_M / 2.0;
     double innerRadius = Math.max(0.0, outerRadius - WALL_THICKNESS_M);
     double mass =
@@ -132,7 +132,7 @@ public class FlywheelVisualizer {
             * TUBE_LENGTH_M;
     inertia = 0.5 * mass * (outerRadius * outerRadius + innerRadius * innerRadius);
 
-    double freeSpeedRadPerSec = DCMotor.getKrakenX60(1).freeSpeedRadPerSec / GEAR_RATIO;
+    double freeSpeedRadPerSec = DCMotor.getKrakenX60(1).freeSpeed / GEAR_RATIO;
     dragCoefficient = DRAG_TORQUE_AT_FREE_SPEED / freeSpeedRadPerSec;
 
     MechanismRoot2d hub = mechanism.getRoot("hub", 0.65, 1.0);
@@ -242,10 +242,10 @@ public class FlywheelVisualizer {
   private void integrate(double dtSeconds, double commandRpm) {
     DCMotor motor = DCMotor.getKrakenX60(1);
     double effectiveResistance =
-        motor.rOhms + CHANNEL_RESISTANCE + MOTOR_COUNT * BATTERY_RESISTANCE;
+        motor.R + CHANNEL_RESISTANCE + MOTOR_COUNT * BATTERY_RESISTANCE;
 
     double motorSpeed = velocityRadPerSec * GEAR_RATIO;
-    double backEmf = motorSpeed / motor.KvRadPerSecPerVolt;
+    double backEmf = motorSpeed / motor.Kv;
     double targetRadPerSec = commandRpm * Math.PI / 30.0;
 
     // Proportional speed control, clamped by both the stator limit and what the
@@ -257,11 +257,11 @@ public class FlywheelVisualizer {
     double stator =
         Math.max(-STATOR_CURRENT_LIMIT, Math.min(ceiling, VELOCITY_KP_AMPS_PER_RAD_PER_SEC * error));
 
-    double gross = MOTOR_COUNT * motor.KtNMPerAmp * stator * GEAR_RATIO * GEAR_EFFICIENCY;
+    double gross = MOTOR_COUNT * motor.Kt * stator * GEAR_RATIO * GEAR_EFFICIENCY;
     double friction =
         MOTOR_COUNT
-            * motor.KtNMPerAmp
-            * DCMotor.getKrakenX60(1).freeCurrentAmps
+            * motor.Kt
+            * DCMotor.getKrakenX60(1).freeCurrent
             * GEAR_RATIO
             * GEAR_EFFICIENCY;
     double net = gross - Math.signum(velocityRadPerSec) * friction - dragCoefficient * velocityRadPerSec;
@@ -269,7 +269,7 @@ public class FlywheelVisualizer {
     velocityRadPerSec = Math.max(0.0, velocityRadPerSec + net / inertia * dtSeconds);
 
     // Report the sag the rest of the robot would feel while this is happening.
-    double applied = backEmf + Math.abs(stator) * motor.rOhms;
+    double applied = backEmf + Math.abs(stator) * motor.R;
     double duty = OPEN_CIRCUIT_VOLTS > 0.0 ? Math.min(1.0, applied / OPEN_CIRCUIT_VOLTS) : 0.0;
     double supply = MOTOR_COUNT * Math.abs(stator) * duty;
     RoboRioSim.setVInVoltage(OPEN_CIRCUIT_VOLTS - supply * BATTERY_RESISTANCE);
@@ -307,19 +307,19 @@ public class FlywheelVisualizer {
 
     if (elapsed < nextTelemetry) return;
     nextTelemetry = elapsed + 0.5;
-    SmartDashboard.putNumber("Flywheel/StatorCurrentAmps", statorCurrentAmps);
-    SmartDashboard.putNumber("Flywheel/SupplyCurrentAmps", supplyCurrentAmps);
-    SmartDashboard.putNumber("Flywheel/BusVoltage", busVoltage);
-    SmartDashboard.putNumber("Flywheel/RPM", rpm);
-    SmartDashboard.putNumber("Flywheel/CommandRPM", commandRpm);
-    SmartDashboard.putNumber("Flywheel/BandLowRPM", bandLow);
-    SmartDashboard.putNumber("Flywheel/BandHighRPM", bandHigh);
-    SmartDashboard.putBoolean("Flywheel/InBand", inBand);
-    SmartDashboard.putNumber("Flywheel/LastDroopRPM", lastDroopRpm);
-    SmartDashboard.putNumber("Flywheel/BallsRemaining", ballsRemaining);
-    SmartDashboard.putNumber("Flywheel/ShotDistanceMeters", SHOTS[shotIndex][0]);
-    SmartDashboard.putString("Flywheel/Phase", phase.toString());
-    SmartDashboard.putNumber("Flywheel/InertiaKgM2", inertia);
-    SmartDashboard.putNumber("Flywheel/VolleysFired", volleysFired);
+    Dashboard.putNumber("Flywheel/StatorCurrentAmps", statorCurrentAmps);
+    Dashboard.putNumber("Flywheel/SupplyCurrentAmps", supplyCurrentAmps);
+    Dashboard.putNumber("Flywheel/BusVoltage", busVoltage);
+    Dashboard.putNumber("Flywheel/RPM", rpm);
+    Dashboard.putNumber("Flywheel/CommandRPM", commandRpm);
+    Dashboard.putNumber("Flywheel/BandLowRPM", bandLow);
+    Dashboard.putNumber("Flywheel/BandHighRPM", bandHigh);
+    Dashboard.putBoolean("Flywheel/InBand", inBand);
+    Dashboard.putNumber("Flywheel/LastDroopRPM", lastDroopRpm);
+    Dashboard.putNumber("Flywheel/BallsRemaining", ballsRemaining);
+    Dashboard.putNumber("Flywheel/ShotDistanceMeters", SHOTS[shotIndex][0]);
+    Dashboard.putString("Flywheel/Phase", phase.toString());
+    Dashboard.putNumber("Flywheel/InertiaKgM2", inertia);
+    Dashboard.putNumber("Flywheel/VolleysFired", volleysFired);
   }
 }

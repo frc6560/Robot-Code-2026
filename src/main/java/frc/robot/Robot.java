@@ -4,17 +4,14 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.TimedRobot;
-import edu.wpi.first.wpilibj.DataLogManager;
+import frc.robot.utility.Dashboard;
+import org.wpilib.framework.TimedRobot;
+import org.wpilib.system.DataLogManager;
 import com.ctre.phoenix6.SignalLogger;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.Constants.LimelightConstants;
-import frc.robot.simulation.RebuiltArena;
-import frc.robot.subsystems.shooter.FlywheelVisualizer;
-import swervelib.simulation.ironmaple.simulation.SimulatedArena;
 import frc.robot.utility.LimelightHelpers;
 
 /**
@@ -28,12 +25,9 @@ public class Robot extends TimedRobot
   private static Robot   instance;
   private        Command m_autonomousCommand;
 
-  private RobotContainer m_robotContainer;
+  private final RobotContainer m_robotContainer;
 
-  /** Simulation-only spinning-wheel view of the flywheel, for AdvantageScope. */
-  private FlywheelVisualizer flywheelVisualizer;
-
-  private Timer disabledTimer;
+  private final Timer disabledTimer;
   public Robot()
   {
     // Disable vendor file recording before constructing hardware.
@@ -41,35 +35,14 @@ public class Robot extends TimedRobot
     SignalLogger.stop();
     DataLogManager.stop();
     instance = this;
+    // WPILib 2027 initializes the robot in its constructor instead of robotInit().
+    m_robotContainer = new RobotContainer();
+    disabledTimer = new Timer();
   }
 
   public static Robot getInstance()
   {
     return instance;
-  }
-
-  /**
-   * This function is run when the robot is first started up and should be used for any initialization code.
-   */
-  @Override
-  public void robotInit()
-  {
-    if (isSimulation()) {
-      SimulatedArena.overrideInstance(new RebuiltArena());
-    }
-
-    // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
-    // autonomous chooser on the dashboard.
-    m_robotContainer = new RobotContainer();
-
-    // Create a timer to disable motor brake a few seconds after disable.  This will let the robot stop
-    // immediately when disabled, but then also let it be pushed more
-    disabledTimer = new Timer();
-
-    if (isSimulation())
-    {
-      DriverStation.silenceJoystickConnectionWarning(true);
-    }
   }
 
   /**
@@ -89,6 +62,7 @@ public class Robot extends TimedRobot
     frc.robot.utility.shooting.LaunchSpeedTuning.update();
     CommandScheduler.getInstance().run();
     m_robotContainer.updateShotDashboard();
+    Dashboard.update();
   }
 
   /**
@@ -168,7 +142,7 @@ public class Robot extends TimedRobot
   }
 
   @Override
-  public void testInit()
+  public void utilityInit()
   {
     // Cancels all running commands at the start of test mode.
     CommandScheduler.getInstance().cancelAll();
@@ -178,7 +152,7 @@ public class Robot extends TimedRobot
    * This function is called periodically during test mode.
    */
   @Override
-  public void testPeriodic()
+  public void utilityPeriodic()
   {
   }
 
@@ -188,12 +162,11 @@ public class Robot extends TimedRobot
   @Override
   public void simulationInit()
   {
-    flywheelVisualizer = new FlywheelVisualizer();
   }
 
   @Override
   public void simulationPeriodic()
   {
-    flywheelVisualizer.update(getPeriod());
+    m_robotContainer.simulationPeriodic(DEFAULT_PERIOD);
   }
 }

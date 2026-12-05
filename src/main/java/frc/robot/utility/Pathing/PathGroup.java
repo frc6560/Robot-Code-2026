@@ -3,10 +3,10 @@ package frc.robot.utility.Pathing;
 import frc.robot.utility.Setpoint;
 import frc.robot.utility.Pathing.profile.VelocityProfile;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.math.trajectory.TrapezoidProfile.State;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.math.trajectory.TrapezoidProfile.State;
 
 
 public class PathGroup{

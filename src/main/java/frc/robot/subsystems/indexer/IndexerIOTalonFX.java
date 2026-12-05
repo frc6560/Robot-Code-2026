@@ -5,17 +5,22 @@ import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import edu.wpi.first.wpilibj.DriverStation;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.controls.NeutralOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Voltage;
 import frc.robot.Constants.IndexerConstants;
 
 public class IndexerIOTalonFX implements IndexerIO {
@@ -183,7 +188,7 @@ public class IndexerIOTalonFX implements IndexerIO {
 
     @Override
     public void setFloorRPM(double rpm) {
-        requestedFloorRPM = DriverStation.isEnabled() && Double.isFinite(rpm)
+        requestedFloorRPM = RobotState.isEnabled() && Double.isFinite(rpm)
             && floorConfigurationStatus.isOK() && floorSecondaryConfigurationStatus.isOK() ? rpm : 0;
         rpm = requestedFloorRPM;
         if (rpm == 0.0) {
@@ -201,7 +206,7 @@ public class IndexerIOTalonFX implements IndexerIO {
 
     @Override
     public void setTunnelRPM(double rpm) {
-        requestedTunnelRPM = DriverStation.isEnabled() && Double.isFinite(rpm)
+        requestedTunnelRPM = RobotState.isEnabled() && Double.isFinite(rpm)
             && tunnelConfigurationStatus.isOK() ? rpm : 0;
         rpm = requestedTunnelRPM;
         if (rpm == 0.0 || !Double.isFinite(rpm) || !tunnelConfigurationStatus.isOK()) {

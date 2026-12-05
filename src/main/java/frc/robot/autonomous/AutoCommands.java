@@ -1,13 +1,17 @@
 package frc.robot.autonomous;
 
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 import frc.robot.lib.BLine.FlippingUtil;
 import frc.robot.lib.BLine.FollowPath;
 import frc.robot.lib.BLine.Path;
@@ -69,12 +73,12 @@ public class AutoCommands {
             BooleanSupplier pitCoast,
             FuelShotModel model, String calibrationStatus) {
         return Commands.defer(() -> {
-            var alliance = DriverStation.getAlliance();
+            var alliance = MatchState.getAlliance();
             if (alliance.isEmpty()) {
-                DriverStation.reportWarning("Auto skipped: Driver Station alliance unknown", false);
+                DriverStationErrors.reportWarning("Auto skipped: Driver Station alliance unknown", false);
                 return Commands.none();
             }
-            return buildCompetitionAuto(name, alliance.get() == DriverStation.Alliance.Red,
+            return buildCompetitionAuto(name, alliance.get() == Alliance.RED,
                 indexer, pitCoast, model, calibrationStatus);
         }, java.util.Set.of(drivetrain, shooter, indexer, intake));
     }
@@ -82,7 +86,7 @@ public class AutoCommands {
     private Command buildCompetitionAuto(String name, boolean red, Indexer indexer,
             BooleanSupplier pitCoast, FuelShotModel model, String calibrationStatus) {
         var shoot = FuelShootCommand.aimedShot(drivetrain, shooter,
-            indexer, ChassisSpeeds::new, pitCoast, model, calibrationStatus, true);
+            indexer, ChassisVelocities::new, pitCoast, model, calibrationStatus, true);
         var rev = new FuelShootCommand(shooter, indexer,
             drivetrain::getPose, drivetrain::getRobotVelocity, Commands.none(), () -> false,
             pitCoast, model, calibrationStatus, true, () -> false);
@@ -142,7 +146,7 @@ public class AutoCommands {
             drivetrain,
             drivetrain::getPose,
             drivetrain::getRobotVelocity,
-            this::setBLineChassisSpeeds,
+            this::setBLineChassisVelocities,
             new PIDController(
                 translationKP,
                 BLineConstants.TRANSLATION_KI,
@@ -173,7 +177,7 @@ public class AutoCommands {
      * command scheduler running normally during the pause.
      */
     private void startBLineWait() {
-        bLinePauseUntilSeconds = Timer.getFPGATimestamp() + BLINE_WAIT_EVENT_SECONDS;
+        bLinePauseUntilSeconds = Timer.getTimestamp() + BLINE_WAIT_EVENT_SECONDS;
     }
 
     /**
@@ -181,10 +185,10 @@ public class AutoCommands {
      * updating internally but the drivetrain receives zero velocity; afterward, following resumes
      * from the robot's measured pose.
      */
-    private void setBLineChassisSpeeds(ChassisSpeeds requestedSpeeds) {
-        boolean waiting = Timer.getFPGATimestamp() < bLinePauseUntilSeconds;
-        ChassisSpeeds appliedSpeeds = waiting ? new ChassisSpeeds() : requestedSpeeds;
-        drivetrain.setChassisSpeeds(appliedSpeeds);
+    private void setBLineChassisVelocities(ChassisVelocities requestedSpeeds) {
+        boolean waiting = Timer.getTimestamp() < bLinePauseUntilSeconds;
+        ChassisVelocities appliedSpeeds = waiting ? new ChassisVelocities() : requestedSpeeds;
+        drivetrain.setChassisVelocities(appliedSpeeds);
     }
 
     public Command getNoAuto() {
@@ -195,7 +199,7 @@ public class AutoCommands {
     public Command getCenterAuto(Indexer indexer) {
         return Commands.sequence(
             Commands.runOnce(() -> {
-                drivetrain.setChassisSpeeds(new ChassisSpeeds());
+                drivetrain.setChassisVelocities(new ChassisVelocities());
                 indexer.setTunnelRPM(0.0);
                 shooter.setGoal(4000.0);
             }, drivetrain, shooter, indexer),
@@ -210,7 +214,7 @@ public class AutoCommands {
         ).finallyDo(interrupted -> {
             indexer.setTunnelRPM(0.0);
             shooter.stop();
-            drivetrain.setChassisSpeeds(new ChassisSpeeds());
+            drivetrain.setChassisVelocities(new ChassisVelocities());
         });
     }
 
@@ -233,15 +237,15 @@ public class AutoCommands {
             // If momentum carries the robot through the final waypoint, finish immediately
             // instead of allowing the endpoint PID to reverse back toward it.
             .until(() -> hasPassedFinishPlane(finalSegmentStart, finalWaypoint))
-            .finallyDo(interrupted -> drivetrain.setChassisSpeeds(new ChassisSpeeds()));
+            .finallyDo(interrupted -> drivetrain.setChassisVelocities(new ChassisVelocities()));
     }
 
     private boolean hasPassedFinishPlane(
             Translation2d blueSegmentStart, Translation2d blueSegmentEnd) {
         Translation2d segmentStart = blueSegmentStart;
         Translation2d segmentEnd = blueSegmentEnd;
-        if (DriverStation.getAlliance().orElse(DriverStation.Alliance.Blue)
-                == DriverStation.Alliance.Red) {
+        if (MatchState.getAlliance().orElse(Alliance.BLUE)
+                == Alliance.RED) {
             segmentStart = FlippingUtil.flipFieldPosition(segmentStart);
             segmentEnd = FlippingUtil.flipFieldPosition(segmentEnd);
         }

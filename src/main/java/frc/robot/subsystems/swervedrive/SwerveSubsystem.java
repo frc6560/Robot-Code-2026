@@ -4,57 +4,52 @@
 
 package frc.robot.subsystems.swervedrive;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.trajectory.Trajectory;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj.XboxController;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.FunctionalCommand;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Config;
+import org.wpilib.driverstation.DriverStation;
+
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.trajectory.Trajectory;
+import org.wpilib.math.util.Units;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.system.Timer;
+import org.wpilib.driverstation.XboxController;
+import frc.robot.utility.Dashboard;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.FunctionalCommand;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.Constants.DrivebaseConstants;
 import frc.robot.Constants.FieldConstants;
 
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StructPublisher;
-import edu.wpi.first.networktables.PubSubOption;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StructPublisher;
+import org.wpilib.networktables.PubSubOption;
 import com.ctre.phoenix6.BaseStatusSignal;
-import com.ctre.phoenix6.controls.MotionMagicVoltage;
-import com.ctre.phoenix6.controls.VelocityVoltage;
-import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
-import edu.wpi.first.networktables.StringSubscriber;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import org.wpilib.networktables.StringSubscriber;
 import java.io.File;
-import java.io.IOException;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
-import swervelib.SwerveController;
-import swervelib.SwerveDrive;
 
-import swervelib.SwerveDriveTest;
-import swervelib.math.SwerveMath;
-import swervelib.parser.SwerveControllerConfiguration;
-import swervelib.parser.SwerveDriveConfiguration;
-import swervelib.parser.SwerveParser;
-import swervelib.telemetry.SwerveDriveTelemetry;
-import swervelib.telemetry.SwerveDriveTelemetry.TelemetryVerbosity;
+
+import swervelib.commands2.SwerveParser;
+import yams.commands2.config.SwerveDriveConfig;
+import yams.commands2.swerve.SwerveDrive;
+import yams.core.motorcontrollers.enums.MotorMode;
+import yams.core.telemetry.SwerveDriveTelemetryConfig;
+import yams.core.telemetry.enums.TelemetryVerbosity;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.RadiansPerSecond;
 
 public class SwerveSubsystem extends SubsystemBase {
   private final SwerveDrive swerveDrive;
@@ -63,11 +58,6 @@ public class SwerveSubsystem extends SubsystemBase {
   private String initialPoseSelection = "";
   private java.util.Optional<Alliance> initialPoseAlliance = java.util.Optional.empty();
   private boolean pitCoastMode = false;
-
-  private final SimpleMotorFeedforward driveFF = new SimpleMotorFeedforward(DrivebaseConstants.kS, 
-                                                                            DrivebaseConstants.kV, 
-                                                                            DrivebaseConstants.kA);
-
 
   PIDController m_pidControllerTheta = new PIDController(DrivebaseConstants.ALIGN_ROTATION_KP,
                                                           DrivebaseConstants.ALIGN_ROTATION_KI,
@@ -81,47 +71,26 @@ public class SwerveSubsystem extends SubsystemBase {
   public SwerveSubsystem(File directory) {
     // Subscribe to the auto chooser's selected value from NetworkTables
     autoChooserSubscriber = NetworkTableInstance.getDefault()
-        .getStringTopic("/SmartDashboard/Auto Chooser/selected")
+        .getStringTopic("/Tunables/Auto Chooser/selected")
         .subscribe("Idle");
 
-    SwerveDriveTelemetry.verbosity = TelemetryVerbosity.NONE;
-    try
-    {
-      swerveDrive = new SwerveParser(directory).createSwerveDrive(Constants.MAX_SPEED, allianceTestingStart());
-    } catch (Exception e)
-    {
-      throw new RuntimeException(e);
+    SwerveParser.parse(directory);
+    var cfg = new SwerveDriveConfig() {
+      @Override public boolean useExternalFeedbackSensor() {
+        // On real hardware, seed rotor feedback from CANcoder instead of requesting Pro fusion.
+        return RobotBase.isSimulation();
+      }
     }
-    swerveDrive.setHeadingCorrection(false); 
-    swerveDrive.setCosineCompensator(true);
-    swerveDrive.setAngularVelocityCompensation(true,
-                                               true,
-                                               0.1);
-    swerveDrive.setModuleEncoderAutoSynchronize(false,
-                                                1); 
-    swerveDrive.replaceSwerveModuleFeedforward(driveFF);
-    configureMotorTelemetry();
-    setMotorBrake(true);
-  }
-
-  /**
-   * Construct the swerve drive.
-   *
-   * @param driveCfg      SwerveDriveConfiguration for the swerve.
-   * @param controllerCfg Swerve Controller.
-   */
-  public SwerveSubsystem(SwerveDriveConfiguration driveCfg, SwerveControllerConfiguration controllerCfg)
-  {
-    // Subscribe to the auto chooser's selected value from NetworkTables
-    autoChooserSubscriber = NetworkTableInstance.getDefault()
-        .getStringTopic("/SmartDashboard/Auto Chooser/selected")
-        .subscribe("Idle");
-
-    SwerveDriveTelemetry.verbosity = TelemetryVerbosity.NONE;
-    swerveDrive = new SwerveDrive(driveCfg,
-                                  controllerCfg,
-                                  Constants.MAX_SPEED,
-                                  allianceTestingStart());
+        .withSubsystem(this)
+        .withStartingPose(allianceTestingStart())
+        .withMaximumChassisSpeed(MetersPerSecond.of(Constants.MAX_SPEED), RadiansPerSecond.of(Constants.MAX_ANGULAR_VELOCITY_RAD_PER_SEC))
+        .withTranslationController(new PIDController(5, 0, 0))
+        .withRotationController(new PIDController(DrivebaseConstants.ALIGN_ROTATION_KP,
+            DrivebaseConstants.ALIGN_ROTATION_KI, DrivebaseConstants.ALIGN_ROTATION_KD))
+        .withTelemetry("swerve", new SwerveDriveTelemetryConfig(TelemetryVerbosity.LOW));
+    swerveDrive = RobotBase.isSimulation()
+        ? SwerveParser.createSwerveDrive(cfg)
+        : RotorFeedbackSwerveParser.createWithRotorFeedback(cfg);
     configureMotorTelemetry();
     setMotorBrake(true);
   }
@@ -129,10 +98,10 @@ public class SwerveSubsystem extends SubsystemBase {
   private void configureMotorTelemetry() {
     if (!RobotBase.isReal()) return;
     for (var module : swerveDrive.getModules()) {
-      if (module.getDriveMotor().getMotor() instanceof TalonFX motor) {
+      if (module.getDriveMotorController().getMotorController() instanceof TalonFX motor) {
         motor.getStatorCurrent().setUpdateFrequency(2.0);
       }
-      if (module.getAngleMotor().getMotor() instanceof TalonFX motor) {
+      if (module.getAzimuthMotorController().getMotorController() instanceof TalonFX motor) {
         BaseStatusSignal.setUpdateFrequencyForAll(2.0, motor.getStatorCurrent(),
             motor.getClosedLoopReferenceSlope());
       }
@@ -140,14 +109,14 @@ public class SwerveSubsystem extends SubsystemBase {
   }
 
   private static Pose2d allianceTestingStart() {
-    boolean red = DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
+    boolean red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
     Pose2d start = red ? FieldConstants.RED_TESTING_START : FieldConstants.BLUE_TESTING_START;
     if (!RobotBase.isSimulation()) return start;
     // Leave the simulated bumpers clear of the hub at the teleop test start.
     return new Pose2d(start.getX() + (red ? 0.15 : -0.15), start.getY(), start.getRotation());
   }
 
-  private final ChassisSpeeds alignmentSpeeds = new ChassisSpeeds();
+  private final ChassisVelocities alignmentSpeeds = new ChassisVelocities();
   private double nextTelemetry;
   private double nextPoseTelemetry;
   private double simRequestedFieldOmega;
@@ -161,24 +130,25 @@ public class SwerveSubsystem extends SubsystemBase {
 
   @Override
   public void periodic() {
+    swerveDrive.updateTelemetry();
     // Re-evaluate only when DS alliance or chooser changes; never continually overwrite vision.
-    if (DriverStation.isDisabled()
-        && (!initialPoseAlliance.equals(DriverStation.getAlliance())
+    if (RobotState.isDisabled()
+        && (!initialPoseAlliance.equals(MatchState.getAlliance())
             || !initialPoseSelection.equals(autoChooserSubscriber.get()))) {
       initialPoseSet = false;
-      initialPoseAlliance = DriverStation.getAlliance();
+      initialPoseAlliance = MatchState.getAlliance();
       initialPoseSelection = autoChooserSubscriber.get();
     }
-    if (!initialPoseSet && DriverStation.isDisabled()) {
+    if (!initialPoseSet && RobotState.isDisabled()) {
       updateInitialPose();
     }
 
     // Reset flag when entering autonomous so pose can be set again next match
-    if (DriverStation.isAutonomousEnabled()) {
+    if (RobotState.isAutonomousEnabled()) {
       initialPoseSet = true;  // Lock in the pose once auto starts
     }
 
-    double now = Timer.getFPGATimestamp();
+    double now = Timer.getTimestamp();
     if (now >= nextPoseTelemetry) {
       nextPoseTelemetry = now + POSE_PERIOD_SECONDS;
       Pose2d pose = getPose();
@@ -186,51 +156,27 @@ public class SwerveSubsystem extends SubsystemBase {
       fuelPosePublisher.set(pose);
       if (RobotBase.isSimulation()) {
         int port = Constants.OperatorConstants.DRIVER_CONTROLLER_PORT;
-        int axis = XboxController.Axis.kRightX.value;
-        SmartDashboard.putNumber("Swerve/Sim/DriverRightX",
-            DriverStation.getStickAxisCount(port) > axis ? DriverStation.getStickAxis(port, axis) : 0.0);
-        SmartDashboard.putNumber("Swerve/Sim/RequestedFieldOmega", simRequestedFieldOmega);
-        SmartDashboard.putNumber("Swerve/Sim/MeasuredOmega", getRobotVelocity().omegaRadiansPerSecond);
+        int axis = XboxController.Axis.RIGHT_X.value;
+        Dashboard.putNumber("Swerve/Sim/DriverRightX",
+            DriverStation.getGenericHID(port).getAxesMaximumIndex() >= axis ? DriverStation.getGenericHID(port).getRawAxis(axis) : 0.0);
+        Dashboard.putNumber("Swerve/Sim/RequestedFieldOmega", simRequestedFieldOmega);
+        Dashboard.putNumber("Swerve/Sim/MeasuredOmega", getRobotVelocity().omega);
       }
     }
     if (now < nextTelemetry) return;
     nextTelemetry = now + 0.5;
     for (var module : swerveDrive.getModules()) {
-      String key = "Swerve/" + module.configuration.name;
-      var absoluteEncoder = module.getAbsoluteEncoder();
-      if (RobotBase.isSimulation()) {
-        SmartDashboard.putNumber(key + "/AbsoluteEncoderDeg", module.getAbsolutePosition());
-      } else if (absoluteEncoder != null && absoluteEncoder.getAbsoluteEncoder() instanceof CANcoder encoder) {
-        var angle = encoder.getAbsolutePosition();
-        SmartDashboard.putNumber(key + "/AbsoluteEncoderDeg",
-            angle.getStatus().isOK() ? angle.getValueAsDouble() * 360.0 : Double.NaN);
-      }
-      if (module.getDriveMotor().getMotor() instanceof TalonFX motor) {
-        double rotationsPerMeter = 1.0 / module.configuration.conversionFactors.drive.factor;
-        SmartDashboard.putNumber(key + "/Drive/PositionRotations", motor.getPosition().getValueAsDouble() * rotationsPerMeter);
-        SmartDashboard.putNumber(key + "/Drive/RPM", motor.getVelocity().getValueAsDouble() * rotationsPerMeter * 60.0);
-        // YAGSL's drive request is in m/s. Convert back to motor RPM.
-        SmartDashboard.putNumber(key + "/Drive/TargetRPM", motor.getAppliedControl() instanceof VelocityVoltage request
-            ? request.Velocity * rotationsPerMeter * 60.0 : Double.NaN);
-        SmartDashboard.putNumber(key + "/Drive/Volts", motor.getMotorVoltage().getValueAsDouble());
-        SmartDashboard.putNumber(key + "/Drive/Amps", motor.getStatorCurrent().getValueAsDouble());
-      }
-      if (module.getAngleMotor().getMotor() instanceof TalonFX motor) {
-        double motorRotationsPerModuleRotation = 360.0 / module.configuration.conversionFactors.angle.factor;
-        SmartDashboard.putNumber(key + "/Steering/PositionRotations",
-            motor.getPosition().getValueAsDouble() * motorRotationsPerModuleRotation);
-        SmartDashboard.putNumber(key + "/Steering/RPM",
-            motor.getVelocity().getValueAsDouble() * motorRotationsPerModuleRotation * 60.0);
-        // Motion Magic controls position. Its profile slope supplies the RPM reference.
-        var request = motor.getAppliedControl() instanceof MotionMagicVoltage profile ? profile : null;
-        SmartDashboard.putNumber(key + "/Steering/TargetRPM", request != null
-            ? motor.getClosedLoopReferenceSlope().getValueAsDouble() * motorRotationsPerModuleRotation * 60.0
-            : Double.NaN);
-        SmartDashboard.putNumber(key + "/Steering/TargetAngleDeg",
-            request == null ? Double.NaN : request.Position * 360.0);
-        SmartDashboard.putNumber(key + "/Steering/Volts", motor.getMotorVoltage().getValueAsDouble());
-        SmartDashboard.putNumber(key + "/Steering/Amps", motor.getStatorCurrent().getValueAsDouble());
-      }
+      String key = "Swerve/" + module.getName();
+      Dashboard.putNumber(key + "/AbsoluteEncoderDeg", module.getConfig().getRawAbsoluteEncoderAngle().get().in(org.wpilib.units.Units.Degrees));
+      Dashboard.putNumber(key + "/AngleDeg", module.getState().angle.getDegrees());
+      var drive = module.getDriveMotorController();
+      var steering = module.getAzimuthMotorController();
+      Dashboard.putNumber(key + "/Drive/RPM", drive.getRotorVelocity().in(org.wpilib.units.Units.RPM));
+      Dashboard.putNumber(key + "/Drive/Volts", drive.getVoltage().in(org.wpilib.units.Units.Volts));
+      Dashboard.putNumber(key + "/Drive/Amps", drive.getStatorCurrent().in(org.wpilib.units.Units.Amps));
+      Dashboard.putNumber(key + "/Steering/RPM", steering.getRotorVelocity().in(org.wpilib.units.Units.RPM));
+      Dashboard.putNumber(key + "/Steering/Volts", steering.getVoltage().in(org.wpilib.units.Units.Volts));
+      Dashboard.putNumber(key + "/Steering/Amps", steering.getStatorCurrent().in(org.wpilib.units.Units.Amps));
     }
   }
 
@@ -245,11 +191,11 @@ public class SwerveSubsystem extends SubsystemBase {
     double currentHeading = getPose().getRotation().getRadians();
     double commandedOmega = m_pidControllerTheta.calculate(currentHeading, targetInRadians);
 
-    ChassisSpeeds measured = getFieldVelocity();
-    alignmentSpeeds.vxMetersPerSecond = measured.vxMetersPerSecond;
-    alignmentSpeeds.vyMetersPerSecond = measured.vyMetersPerSecond;
-    alignmentSpeeds.omegaRadiansPerSecond = commandedOmega;
-    swerveDrive.driveFieldOriented(alignmentSpeeds);
+    ChassisVelocities measured = getFieldVelocity();
+    alignmentSpeeds.vx = measured.vx;
+    alignmentSpeeds.vy = measured.vy;
+    alignmentSpeeds.omega = commandedOmega;
+    swerveDrive.setFieldRelativeChassisSpeeds(alignmentSpeeds);
   }
 
     /** Aligns the robot to face the trench while driving */
@@ -263,7 +209,7 @@ public class SwerveSubsystem extends SubsystemBase {
         () -> {},
         () -> {
           rotateToAngle(target);
-        }, 
+        },
         (interrupted) -> {
         },
         () -> Math.abs(MathUtil.angleModulus(getPose().getRotation().getRadians() - target)) < ROT_TOLERANCE
@@ -271,10 +217,9 @@ public class SwerveSubsystem extends SubsystemBase {
       return alignToTrenchCommand;
     }
 
-    
-
   @Override
   public void simulationPeriodic(){
+    swerveDrive.simIterate();
   }
 
   /**
@@ -282,13 +227,13 @@ public class SwerveSubsystem extends SubsystemBase {
    * Should only be called once before auto starts.
    */
   private void updateInitialPose() {
-    var alliance = DriverStation.getAlliance();
+    var alliance = MatchState.getAlliance();
     if (alliance.isEmpty()) {
       return;  // Don't set pose yet - alliance unknown
     }
 
     String selectedAuto = autoChooserSubscriber.get();
-    boolean isRed = alliance.get() == Alliance.Red;
+    boolean isRed = alliance.get() == Alliance.RED;
 
     Pose2d startPose;
     switch (selectedAuto) {
@@ -329,36 +274,6 @@ public class SwerveSubsystem extends SubsystemBase {
     initialPoseSet = false;
   }
 
-  
-
-  /**
-   * Command to characterize the robot drive motors using SysId
-   *
-   * @return SysId Drive Command
-   */
-  public Command sysIdDriveMotorCommand()
-  {
-    return SwerveDriveTest.generateSysIdCommand(
-        SwerveDriveTest.setDriveSysIdRoutine(
-            new Config(),
-            this, swerveDrive, 12, true),
-        3.0, 5.0, 3.0);
-  }
-
-  /**
-   * Command to characterize the robot angle motors using SysId
-   *
-   * @return SysId Angle Command
-   */
-  public Command sysIdAngleMotorCommand()
-  {
-    return SwerveDriveTest.generateSysIdCommand(
-        SwerveDriveTest.setAngleSysIdRoutine(
-            new Config(),
-            this, swerveDrive),
-        3.0, 5.0, 3.0);
-  }
-
   /**
    * Returns a Command that centers the modules of the SwerveDrive subsystem.
    *
@@ -367,7 +282,7 @@ public class SwerveSubsystem extends SubsystemBase {
   public Command centerModulesCommand()
   {
     return run(() -> Arrays.asList(swerveDrive.getModules())
-                           .forEach(it -> it.setAngle(0.0)));
+                           .forEach(it -> it.setAzimuthAngle(Rotation2d.ZERO)));
   }
 
   /**
@@ -379,70 +294,10 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public Command driveToDistanceCommand(double distanceInMeters, double speedInMetersPerSecond)
   {
-    ChassisSpeeds commandSpeeds = new ChassisSpeeds(speedInMetersPerSecond, 0, 0);
+    ChassisVelocities commandSpeeds = new ChassisVelocities(speedInMetersPerSecond, 0, 0);
     return run(() -> drive(commandSpeeds))
         .until(() -> swerveDrive.getPose().getTranslation().getNorm() >
                      distanceInMeters);
-  }
-
-  /**
-   * Replaces the swerve module feedforward with a new SimpleMotorFeedforward object.
-   *
-   * @param kS the static gain of the feedforward
-   * @param kV the velocity gain of the feedforward
-   * @param kA the acceleration gain of the feedforward
-   */
-  public void replaceSwerveModuleFeedforward(SimpleMotorFeedforward feedforward)
-  {
-    swerveDrive.replaceSwerveModuleFeedforward(feedforward);
-  }
-
-  /**
-   * Command to drive the robot using translative values and heading as angular velocity.
-   *
-   * @param translationX     Translation in the X direction. Cubed for smoother controls.
-   * @param translationY     Translation in the Y direction. Cubed for smoother controls.
-   * @param angularRotationX Angular velocity of the robot to set. Cubed for smoother controls.
-   * @return Drive command.
-   */
-  public Command driveCommand(DoubleSupplier translationX, DoubleSupplier translationY, DoubleSupplier angularRotationX)
-  {
-    return run(() -> {
-      // Make the robot move
-      drive(SwerveMath.scaleTranslation(new Translation2d(
-                translationX.getAsDouble() * swerveDrive.getMaximumChassisVelocity(),
-                translationY.getAsDouble() * swerveDrive.getMaximumChassisVelocity()), 0.8),
-            Math.pow(angularRotationX.getAsDouble(), 3)
-                * -swerveDrive.getMaximumChassisAngularVelocity(),
-            true);
-    });
-  }
-
-  /**
-   * Command to drive the robot using translative values and heading as a setpoint.
-   *
-   * @param translationX Translation in the X direction. Cubed for smoother controls.
-   * @param translationY Translation in the Y direction. Cubed for smoother controls.
-   * @param headingX     Heading X to calculate angle of the joystick.
-   * @param headingY     Heading Y to calculate angle of the joystick.
-   * @return Drive command.
-   */
-  public Command driveCommand(DoubleSupplier translationX, DoubleSupplier translationY, DoubleSupplier headingX,
-                              DoubleSupplier headingY)
-  {
-    // swerveDrive.setHeadingCorrection(true); // Normally you would want heading correction for this kind of control.
-    return run(() -> {
-
-      Translation2d scaledInputs = SwerveMath.scaleTranslation(new Translation2d(translationX.getAsDouble(),
-                                                                                 translationY.getAsDouble()), 0.8);
-
-      // Make the robot move
-      driveFieldOriented(swerveDrive.swerveController.getTargetSpeeds(scaledInputs.getX(), scaledInputs.getY(),
-                                                                      headingX.getAsDouble(),
-                                                                      headingY.getAsDouble(),
-                                                                      swerveDrive.getOdometryHeading().getRadians(),
-                                                                      swerveDrive.getMaximumChassisVelocity()));
-    });
   }
 
   /**
@@ -465,10 +320,9 @@ public class SwerveSubsystem extends SubsystemBase {
       stopAllMotors();
       return;
     }
-    swerveDrive.drive(translation,
-                      rotation,
-                      fieldRelative,
-                      false); // Open loop is disabled since it shouldn't be used most of the time.
+    var speed = new ChassisVelocities(translation.getX(), translation.getY(), rotation);
+    if (fieldRelative) swerveDrive.setFieldRelativeChassisSpeeds(speed);
+    else swerveDrive.setRobotRelativeChassisSpeeds(speed);
   }
 
   /**
@@ -476,16 +330,16 @@ public class SwerveSubsystem extends SubsystemBase {
    *
    * @param velocity Velocity according to the field.
    */
-  public void driveFieldOriented(ChassisSpeeds velocity)
+  public void driveFieldOriented(ChassisVelocities velocity)
   {
     if (RobotBase.isSimulation()) {
-      simRequestedFieldOmega = pitCoastMode ? 0.0 : velocity.omegaRadiansPerSecond;
+      simRequestedFieldOmega = pitCoastMode ? 0.0 : velocity.omega;
     }
     if (pitCoastMode) {
       stopAllMotors();
       return;
     }
-    swerveDrive.driveFieldOriented(velocity);
+    swerveDrive.setFieldRelativeChassisSpeeds(velocity);
   }
 
   /**
@@ -493,7 +347,7 @@ public class SwerveSubsystem extends SubsystemBase {
    *
    * @param velocity Velocity according to the field.
    */
-  public Command driveFieldOriented(Supplier<ChassisSpeeds> velocity)
+  public Command driveFieldOriented(Supplier<ChassisVelocities> velocity)
   {
     return run(() -> driveFieldOriented(velocity.get()));
   }
@@ -501,15 +355,15 @@ public class SwerveSubsystem extends SubsystemBase {
   /**
    * Drive according to the chassis robot oriented velocity.
    *
-   * @param velocity Robot oriented {@link ChassisSpeeds}
+   * @param velocity Robot oriented {@link ChassisVelocities}
    */
-  public void drive(ChassisSpeeds velocity)
+  public void drive(ChassisVelocities velocity)
   {
     if (pitCoastMode) {
       stopAllMotors();
       return;
     }
-    swerveDrive.drive(velocity);
+    swerveDrive.setRobotRelativeChassisSpeeds(velocity);
   }
 
 
@@ -520,7 +374,7 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public SwerveDriveKinematics getKinematics()
   {
-    return swerveDrive.kinematics;
+    return swerveDrive.getKinematics();
   }
 
   /**
@@ -551,13 +405,13 @@ public class SwerveSubsystem extends SubsystemBase {
    *
    * @param chassisSpeeds Chassis Speeds to set.
    */
-  public void setChassisSpeeds(ChassisSpeeds chassisSpeeds)
+  public void setChassisVelocities(ChassisVelocities chassisSpeeds)
   {
     if (pitCoastMode) {
       stopAllMotors();
       return;
     }
-    swerveDrive.setChassisSpeeds(chassisSpeeds);
+    swerveDrive.setRobotRelativeChassisSpeeds(chassisSpeeds);
   }
 
   /**
@@ -567,7 +421,7 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public void postTrajectory(Trajectory trajectory)
   {
-    swerveDrive.postTrajectory(trajectory);
+    swerveDrive.getField2d().getObject("trajectory").setTrajectory(trajectory);
   }
 
   /**
@@ -579,13 +433,13 @@ public class SwerveSubsystem extends SubsystemBase {
   }
 
   public void zeroNoAprilTagsGyro() {
-    var alliance = DriverStation.getAlliance();
+    var alliance = MatchState.getAlliance();
     if (alliance.isEmpty()) {
-      DriverStation.reportWarning("Heading reset skipped: Driver Station alliance unknown", false);
+      DriverStationErrors.reportWarning("Heading reset skipped: Driver Station alliance unknown", false);
       return;
     }
     resetOdometry(new Pose2d(getPose().getTranslation(),
-        Rotation2d.fromDegrees(alliance.get() == Alliance.Red ? 180 : 0)));
+        Rotation2d.fromDegrees(alliance.get() == Alliance.RED ? 180 : 0)));
   }
 
 
@@ -596,7 +450,10 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public void setMotorBrake(boolean brake)
   {
-    swerveDrive.setMotorIdleMode(brake);
+    for (var module : swerveDrive.getModules()) {
+      module.getDriveMotorController().setZeroPower(brake ? MotorMode.BRAKE : MotorMode.COAST);
+      module.getAzimuthMotorController().setZeroPower(brake ? MotorMode.BRAKE : MotorMode.COAST);
+    }
   }
 
   /**
@@ -609,16 +466,16 @@ public class SwerveSubsystem extends SubsystemBase {
     pitCoastMode = enabled;
     stopAllMotors();
     Arrays.asList(swerveDrive.getModules()).forEach(module -> {
-      module.getDriveMotor().setMotorBrake(!enabled);
-      module.getAngleMotor().setMotorBrake(!enabled);
+      module.getDriveMotorController().setZeroPower(enabled ? MotorMode.COAST : MotorMode.BRAKE);
+      module.getAzimuthMotorController().setZeroPower(enabled ? MotorMode.COAST : MotorMode.BRAKE);
     });
   }
 
   private void stopAllMotors()
   {
     Arrays.asList(swerveDrive.getModules()).forEach(module -> {
-      module.getDriveMotor().set(0.0);
-      module.getAngleMotor().set(0.0);
+      module.getDriveMotorController().setDutyCycle(0.0);
+      module.getAzimuthMotorController().setDutyCycle(0.0);
     });
   }
 
@@ -634,84 +491,23 @@ public class SwerveSubsystem extends SubsystemBase {
   }
 
   /**
-   * Get the chassis speeds based on controller input of 2 joysticks. One for speeds in which direction. The other for
-   * the angle of the robot.
-   *
-   * @param xInput   X joystick input for the robot to move in the X direction.
-   * @param yInput   Y joystick input for the robot to move in the Y direction.
-   * @param headingX X joystick which controls the angle of the robot.
-   * @param headingY Y joystick which controls the angle of the robot.
-   * @return {@link ChassisSpeeds} which can be sent to the Swerve Drive.
-   */
-  public ChassisSpeeds getTargetSpeeds(double xInput, double yInput, double headingX, double headingY)
-  {
-    Translation2d scaledInputs = SwerveMath.cubeTranslation(new Translation2d(xInput, yInput));
-    return swerveDrive.swerveController.getTargetSpeeds(scaledInputs.getX(),
-                                                        scaledInputs.getY(),
-                                                        headingX,
-                                                        headingY,
-                                                        getHeading().getRadians(),
-                                                        Constants.MAX_SPEED);
-  }
-
-  /**
-   * Get the chassis speeds based on controller input of 1 joystick and one angle. Control the robot at an offset of
-   * 90deg.
-   *
-   * @param xInput X joystick input for the robot to move in the X direction.
-   * @param yInput Y joystick input for the robot to move in the Y direction.
-   * @param angle  The angle in as a {@link Rotation2d}.
-   * @return {@link ChassisSpeeds} which can be sent to the Swerve Drive.
-   */
-  public ChassisSpeeds getTargetSpeeds(double xInput, double yInput, Rotation2d angle)
-  {
-    Translation2d scaledInputs = SwerveMath.cubeTranslation(new Translation2d(xInput, yInput));
-
-    return swerveDrive.swerveController.getTargetSpeeds(scaledInputs.getX(),
-                                                        scaledInputs.getY(),
-                                                        angle.getRadians(),
-                                                        getHeading().getRadians(),
-                                                        Constants.MAX_SPEED);
-  }
-
-  /**
    * Gets the current field-relative velocity (x, y and omega) of the robot
    *
-   * @return A ChassisSpeeds object of the current field-relative velocity
+   * @return A ChassisVelocities object of the current field-relative velocity
    */
-  public ChassisSpeeds getFieldVelocity()
+  public ChassisVelocities getFieldVelocity()
   {
-    return swerveDrive.getFieldVelocity();
+    return swerveDrive.getFieldRelativeSpeed();
   }
 
   /**
    * Gets the current velocity (x, y and omega) of the robot
    *
-   * @return A {@link ChassisSpeeds} object of the current velocity
+   * @return A {@link ChassisVelocities} object of the current velocity
    */
-  public ChassisSpeeds getRobotVelocity()
+  public ChassisVelocities getRobotVelocity()
   {
-    return swerveDrive.getRobotVelocity();
-  }
-
-  /**
-   * Get the {@link SwerveController} in the swerve drive.
-   *
-   * @return {@link SwerveController} from the {@link SwerveDrive}.
-   */
-  public SwerveController getSwerveController()
-  {
-    return swerveDrive.swerveController;
-  }
-
-  /**
-   * Get the {@link SwerveDriveConfiguration} object.
-   *
-   * @return The {@link SwerveDriveConfiguration} fpr the current drive.
-   */
-  public SwerveDriveConfiguration getSwerveDriveConfiguration()
-  {
-    return swerveDrive.swerveDriveConfiguration;
+    return swerveDrive.getRobotRelativeSpeed();
   }
 
   /**
@@ -729,7 +525,7 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public Rotation2d getPitch()
   {
-    return swerveDrive.getPitch();
+    return Rotation2d.fromRadians(swerveDrive.getGyroRotation3d().getY());
   }
 
   /**
@@ -737,7 +533,7 @@ public class SwerveSubsystem extends SubsystemBase {
    */
   public void addFakeVisionReading()
   {
-    swerveDrive.addVisionMeasurement(new Pose2d(3, 3, Rotation2d.fromDegrees(65)), Timer.getFPGATimestamp());
+    swerveDrive.addVisionMeasurement(new Pose2d(3, 3, Rotation2d.fromDegrees(65)), Timer.getTimestamp());
   }
 
   /**

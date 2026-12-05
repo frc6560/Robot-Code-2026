@@ -1,7 +1,7 @@
 package frc.robot.utility;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /** A stub, currently only implements a linear path. Enough for my purposes for now*/
 public class AutoAlignPath {

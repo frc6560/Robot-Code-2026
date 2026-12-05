@@ -4,8 +4,8 @@
 
 package frc.robot.utility;
 
-import edu.wpi.first.wpilibj2.command.InstantCommand;
-import edu.wpi.first.wpilibj2.command.Subsystem;
+import org.wpilib.command2.InstantCommand;
+import org.wpilib.command2.Subsystem;
 
 /** A RunCommand that keeps running, even when the robot is disabled.
  */

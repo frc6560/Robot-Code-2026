@@ -9,9 +9,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.RoboRioSim;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.RoboRioSim;
 import frc.robot.Constants.ShooterConstants;
 
 class ShooterTest {
@@ -20,7 +20,7 @@ class ShooterTest {
 
     @BeforeAll
     static void initializeHal() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
     }
 
     @BeforeEach
@@ -28,7 +28,7 @@ class ShooterTest {
         RoboRioSim.setVInVoltage(12.0);
         DriverStationSim.setDsAttached(true);
         DriverStationSim.setEnabled(true);
-        DriverStationSim.setAutonomous(false);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.notifyNewData();
     }
 
@@ -43,6 +43,22 @@ class ShooterTest {
         for (int i = 0; i < cycles; i++) {
             shooter.periodic();
         }
+    }
+
+    @Test void launchedBallRemovesEnergyFromActualFlywheelAndControllerRecovers() {
+        var io = new ShooterIOSim();
+        var shooter = new Shooter(io);
+        shooter.setGoal(SHOT_RPM);
+        step(shooter, 250);
+        double before = io.getRPM();
+        io.removeEnergy(8.0);
+        double after = io.getRPM();
+        assertTrue(after < before - 10);
+        double radiansPerRPM = 2 * Math.PI / 60;
+        assertEquals(8.0, 0.5 * ShooterConstants.FLYWHEEL_MOI * radiansPerRPM * radiansPerRPM
+            * (before*before - after*after), 1e-9);
+        step(shooter, 150);
+        assertTrue(shooter.withinTolerance(ShooterConstants.FLYWHEEL_RPM_TOLERANCE));
     }
 
     @Test
@@ -113,7 +129,7 @@ class ShooterTest {
 
     @Test
     void returnsToIdleAfterShotEvenWhenBatterySags() {
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.notifyNewData();
         Shooter shooter = new Shooter(new ShooterIOSim());
         shooter.setGoal(SHOT_RPM);

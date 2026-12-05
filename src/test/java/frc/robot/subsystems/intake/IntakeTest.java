@@ -1,10 +1,10 @@
 package frc.robot.subsystems.intake;
 
 import static org.junit.jupiter.api.Assertions.*;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
-import edu.wpi.first.wpilibj.simulation.SimHooks;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
+import org.wpilib.command2.CommandScheduler;
 import frc.robot.Constants.IntakeConstants;
 import org.junit.jupiter.api.*;
 
@@ -59,7 +59,7 @@ class IntakeTest {
     private Intake intake;
 
     @BeforeEach void setup() {
-        assertTrue(HAL.initialize(500, 0));
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
         SimHooks.pauseTiming();
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);
@@ -76,8 +76,8 @@ class IntakeTest {
     }
 
     private void teleop(boolean enabled) {
-        DriverStationSim.setAutonomous(false);
-        DriverStationSim.setTest(false);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.setEnabled(enabled);
         DriverStationSim.notifyNewData();
         intake.periodic();
@@ -90,11 +90,11 @@ class IntakeTest {
         assertTrue(io.stopped);
         assertEquals(0, io.positionRequests);
         assertEquals(0, io.roller);
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.notifyNewData();
         intake.periodic();
-        DriverStationSim.setAutonomous(false);
-        DriverStationSim.setTest(true);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.UTILITY);
         DriverStationSim.notifyNewData();
         intake.periodic();
         assertEquals(0, io.positionRequests);
@@ -330,7 +330,7 @@ class IntakeTest {
         intake.confirmFullyExtended();
         assertFalse(intake.isExtensionLimitReached());
         io.homed = true;
-        DriverStationSim.setAutonomous(true);
+        DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
         DriverStationSim.notifyNewData();
         intake.periodic();
         intake.confirmFullyExtended();

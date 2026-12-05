@@ -13,12 +13,14 @@ shows the combined robot pose used for driving and aiming.
 2. Rotate gently without translating. The fused heading should track the robot.
    MegaTag2 uses the heading and yaw rate supplied by the robot. Normal fusion
    gives the camera heading very little weight.
-3. The code can reuse a published camera estimate. It skips missing or zero
+3. The code processes each new camera estimate once per camera and passes its
+   latency-adjusted capture timestamp to odometry. It skips missing or zero
    poses, non-finite positions, poses more than 1 m from the field rectangle,
    turns faster than 360 degrees per second, and jumps of more than 2 m from odometry.
 4. If the combined pose is more than 2 m away, the jump guard prevents automatic
    recovery. Driver X tries left, front, then right and resets to the first valid
-   MegaTag1 pose, including heading. The 1 m field margin applies to that reset.
+   MegaTag1 pose captured within the last 0.5 seconds, including heading. The 1 m
+   field margin applies to that reset.
 5. Hold the aimed-shot control and check `Fuel/Status`, `Fuel/Readiness`,
    `Fuel/RangeMeters`, and `HubAim`. `Settling` is the short readiness dwell.
    `Feeding=true` should coincide with nonzero `Indexer/FloorMotorTargetRPM` and

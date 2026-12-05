@@ -1,8 +1,8 @@
 package frc.robot.utility.Pathing.gui;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import frc.robot.Constants;
 import frc.robot.utility.Setpoint;
 import frc.robot.utility.Pathing.Path;

@@ -1,9 +1,9 @@
 package frc.robot.utility.Pathing;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 import frc.robot.utility.Setpoint;
 import frc.robot.utility.Pathing.obstacle.AStarPlanner;
@@ -67,7 +67,7 @@ public class PathCalculator {
     /** Control-handle length heuristic: 1/3 of the Euclidean distance, clamped. */
     public double calculateControlLengths(Pose2d firstPose, Pose2d secondPose) {
         Translation2d displacement = secondPose.getTranslation().minus(firstPose.getTranslation());
-        return MathUtil.clamp(displacement.getNorm() / 3.0, 0.5, 3.0);
+        return Math.clamp(displacement.getNorm() / 3.0, 0.5, 3.0);
     }
 
     /** Single-segment path when the straight line is clear. */

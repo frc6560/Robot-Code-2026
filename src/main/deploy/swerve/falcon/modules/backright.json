@@ -1,27 +1,27 @@
 {
   "drive": {
-    "type": "krakenx60",
+    "type": "talonfx_krakenx60",
     "id": 10,
-    "canbus": "rio"
+    "canbus": "Canivore"
   },
   "angle": {
-    "type": "krakenx44",
+    "type": "talonfx_krakenx44",
     "id": 12,
-    "canbus": "rio"
-  },
-  "encoder": {
-    "type": "cancoder",
-    "id": 12,
-    "canbus": "rio"
+    "canbus": "Canivore"
   },
   "inverted": {
     "drive": false,
     "angle": false
   },
-  "absoluteEncoderOffset": 164.531,
+  "absoluteEncoderOffset": 344.6,
   "location": {
     "front": -10.875,
     "left": -10.875
   },
-  "absoluteEncoderInverted": false
+  "absoluteEncoderInverted": false,
+  "absoluteEncoder": {
+    "type": "cancoder_can",
+    "id": 12,
+    "canbus": "Canivore"
+  }
 }

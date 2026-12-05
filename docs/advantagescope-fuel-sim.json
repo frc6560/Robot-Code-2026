@@ -1,0 +1,98 @@
+{
+  "version": "26.0.2",
+  "hubs": [
+    {
+      "x": 100,
+      "y": 100,
+      "width": 1280,
+      "height": 800,
+      "state": {
+        "sidebar": {
+          "width": 320,
+          "expanded": ["/SmartDashboard", "/SmartDashboard/Sim", "/SmartDashboard/Sim/Fuel", "/SmartDashboard/Swerve"]
+        },
+        "tabs": {
+          "selected": 1,
+          "tabs": [
+            {
+              "type": 0,
+              "title": "",
+              "controller": null,
+              "controllerUUID": "fuel-sim-start",
+              "renderer": "",
+              "controlsHeight": 0
+            },
+            {
+              "type": 3,
+              "title": "Fuel Simulation",
+              "controller": {
+                "sources": [
+                  {
+                    "type": "robot",
+                    "logKey": "NT:/SmartDashboard/Swerve/Pose",
+                    "logType": "Pose2d",
+                    "visible": true,
+                    "options": {"model": "2026 KitBot"}
+                  },
+                  {
+                    "type": "gamePiece",
+                    "logKey": "NT:/SmartDashboard/Sim/Fuel/Balls",
+                    "logType": "Pose3d[]",
+                    "visible": true,
+                    "options": {"variant": "Fuel"}
+                  }
+                ],
+                "game": "FRC:2026 Field"
+              },
+              "controllerUUID": "fuel-sim-field",
+              "renderer": null,
+              "controlsHeight": 180
+            },
+            {
+              "type": 1,
+              "title": "Shooter and Feed",
+              "controller": {
+                "leftSources": [
+                  {
+                    "type": "stepped",
+                    "logKey": "NT:/SmartDashboard/Shooter/CurrentRPM",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {"color": "#2b66a2", "size": "normal"}
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "NT:/SmartDashboard/Shooter/GoalRPM",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {"color": "#e5b31b", "size": "normal"}
+                  }
+                ],
+                "rightSources": [
+                  {
+                    "type": "stepped",
+                    "logKey": "NT:/SmartDashboard/Sim/Fuel/Launched",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {"color": "#00aa55", "size": "normal"}
+                  }
+                ],
+                "discreteSources": [],
+                "leftLockedRange": null,
+                "rightLockedRange": null,
+                "leftUnitConversion": {"autoTarget": null, "preset": null},
+                "rightUnitConversion": {"autoTarget": null, "preset": null},
+                "leftFilter": 0,
+                "rightFilter": 0
+              },
+              "controllerUUID": "fuel-sim-shooter",
+              "renderer": null,
+              "controlsHeight": 200
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "satellites": []
+}

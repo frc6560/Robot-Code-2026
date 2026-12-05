@@ -9,15 +9,16 @@ import com.ctre.phoenix6.controls.NeutralOut;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 import frc.robot.Constants.ShooterConstants;
 
 public class ShooterIOTalonFX implements ShooterIO {
@@ -35,6 +36,7 @@ public class ShooterIOTalonFX implements ShooterIO {
     private final StatusSignal<Angle> leaderPosition;
     private final StatusSignal<AngularVelocity> leaderVelocity;
     private final StatusSignal<Voltage> leaderVoltage;
+    private final StatusSignal<Voltage> leaderSupplyVoltage;
     private final StatusSignal<Current> leaderCurrent;
     private final StatusSignal<Temperature> leaderTemp;
 
@@ -46,8 +48,8 @@ public class ShooterIOTalonFX implements ShooterIO {
     private final BaseStatusSignal[] refreshGroup0;
     private final BaseStatusSignal[] refreshGroup1;
     public ShooterIOTalonFX() {
-        leaderMotor = new TalonFX(ShooterConstants.RIGHT_FLYWHEEL_ID, ShooterConstants.CAN_BUS);
-        followerMotor = new TalonFX(ShooterConstants.LEFT_FLYWHEEL_ID, ShooterConstants.CAN_BUS);
+        leaderMotor = new TalonFX(ShooterConstants.RIGHT_FLYWHEEL_ID, new CANBus(ShooterConstants.CAN_BUS));
+        followerMotor = new TalonFX(ShooterConstants.LEFT_FLYWHEEL_ID, new CANBus(ShooterConstants.CAN_BUS));
 
         configureLeaderMotor();
         configureFollowerMotor();
@@ -55,6 +57,7 @@ public class ShooterIOTalonFX implements ShooterIO {
         leaderPosition = leaderMotor.getPosition();
         leaderVelocity = leaderMotor.getVelocity();
         leaderVoltage = leaderMotor.getMotorVoltage();
+        leaderSupplyVoltage = leaderMotor.getSupplyVoltage();
         leaderCurrent = leaderMotor.getSupplyCurrent();
         leaderTemp = leaderMotor.getDeviceTemp();
 
@@ -65,7 +68,7 @@ public class ShooterIOTalonFX implements ShooterIO {
 
         BaseStatusSignal.setUpdateFrequencyForAll(
             50.0,
-            leaderPosition, leaderVelocity, leaderVoltage, leaderCurrent, leaderTemp,
+            leaderPosition, leaderVelocity, leaderVoltage, leaderSupplyVoltage, leaderCurrent, leaderTemp,
             followerVelocity, followerVoltage, followerCurrent, followerTemp
         );
 
@@ -75,7 +78,7 @@ public class ShooterIOTalonFX implements ShooterIO {
 
 
         refreshGroup0 = new BaseStatusSignal[] {
-            leaderPosition, leaderVelocity, leaderVoltage, leaderCurrent, leaderTemp
+            leaderPosition, leaderVelocity, leaderVoltage, leaderSupplyVoltage, leaderCurrent, leaderTemp
         };
         refreshGroup1 = new BaseStatusSignal[] {
             followerVelocity, followerVoltage, followerCurrent, followerTemp
@@ -124,6 +127,8 @@ public class ShooterIOTalonFX implements ShooterIO {
         inputs.leaderConnected = BaseStatusSignal.refreshAll(refreshGroup0).isOK();
         inputs.followerConnected = BaseStatusSignal.refreshAll(refreshGroup1).isOK();
 
+        inputs.supplyVoltage = leaderSupplyVoltage.getStatus().isOK()
+            ? leaderSupplyVoltage.getValueAsDouble() : 0.0;
         inputs.leaderPositionRotations = leaderPosition.getValueAsDouble();
         inputs.leaderVelocityRPS = leaderVelocity.getValueAsDouble();
         inputs.leaderAppliedVolts = leaderVoltage.getValueAsDouble();

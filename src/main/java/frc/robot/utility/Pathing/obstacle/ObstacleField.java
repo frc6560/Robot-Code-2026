@@ -1,6 +1,6 @@
 package frc.robot.utility.Pathing.obstacle;
 
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 import frc.robot.Constants;
 
@@ -79,7 +79,7 @@ public class ObstacleField {
                 local = INSTANCE;
                 if (local == null) {
                     // Probe filesystem paths directly — no reference to
-                    // edu.wpi.first.wpilibj.Filesystem, which eagerly loads wpiHaljni
+                    // org.wpilib.system.Filesystem, which eagerly loads wpiHaljni
                     // via its static-init chain and crashes the laptop GUI.
                     File file = null;
                     String[] candidates = {

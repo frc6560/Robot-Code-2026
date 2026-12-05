@@ -4,13 +4,13 @@
 
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.util.Units;
 import frc.robot.lib.BLine.JsonUtils;
 import frc.robot.lib.BLine.Path;
 
@@ -30,6 +30,8 @@ public final class Constants {
       Units.degreesToRadians(BLineConstants.GLOBAL_MAX_ANGULAR_ACCELERATION_DEG_PER_SEC2);
 
   public static final class DrivebaseConstants {
+    // Confirmed wiring: drivetrain motors, CANcoders, and Pigeon share the USB CANivore.
+    public static final String CAN_BUS = "Canivore";
     // Hold time on motor brakes when disabled
     
     public static final double WHEEL_LOCK_TIME = 10; // seconds
@@ -384,7 +386,7 @@ public final class Constants {
     public static final double FF_kV = kV / (2.0 * Math.PI * FLYWHEEL_GEAR_RATIO); // V per rad/s
     /** Model-derived: V = I*R with I = J*alpha/Kt. Re-derive if MOI changes. */
     public static final double FF_kA =
-        FLYWHEEL_GEARBOX.rOhms * FLYWHEEL_MOI / FLYWHEEL_GEARBOX.KtNMPerAmp; // V per rad/s^2
+        FLYWHEEL_GEARBOX.R * FLYWHEEL_MOI / FLYWHEEL_GEARBOX.Kt; // V per rad/s^2
 
     /** Power budget the spin-up rate limiter plans against (total across both motors). */
     public static final double FLYWHEEL_SUPPLY_BUDGET_TELEOP = FLYWHEEL_SUPPLY_CURRENT_LIMIT * FLYWHEEL_MOTOR_COUNT; // A

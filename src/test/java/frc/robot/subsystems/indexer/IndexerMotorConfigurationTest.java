@@ -2,14 +2,14 @@ package frc.robot.subsystems.indexer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.ctre.phoenix6.signals.InvertedValue;
-import edu.wpi.first.hal.HAL;
-import edu.wpi.first.wpilibj.simulation.DriverStationSim;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.simulation.DriverStationSim;
 import frc.robot.Constants.IndexerConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class IndexerMotorConfigurationTest {
-    @BeforeAll static void initializeHal() { assertTrue(HAL.initialize(500, 0)); }
+    @BeforeAll static void initializeHal() { assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting(); }
 
     @Test void floorMotorsUseConfirmedIdsAndOppositePhysicalDirections() {
         assertEquals(25, IndexerConstants.FLOOR_MOTOR_ID);

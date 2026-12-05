@@ -1,21 +1,24 @@
 package frc.robot.subsystems.shooter;
 
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import frc.robot.utility.Dashboard;
 import java.util.function.BooleanSupplier;
 
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.math.filter.Debouncer.DebounceType;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
+import org.wpilib.math.util.Units;
+import org.wpilib.util.Alert;
+import org.wpilib.util.Alert.Level;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchType;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.ShooterConstants;
 import frc.robot.subsystems.shooter.ShooterIO.ShooterIOOutputMode;
 import frc.robot.subsystems.shooter.ShooterIO.ShooterIOOutputs;
@@ -25,7 +28,7 @@ import frc.robot.subsystems.shooter.ShooterIO.ShooterIOOutputs;
  * a rate limiter walks a setpoint toward it no faster than the power budget can accelerate the
  * wheel, and the Talon tracks that setpoint with a Java-side kS/kV/kA feedforward plus its own kP.
  */
-public class Shooter extends SubsystemBase {
+public class Shooter extends SubsystemBase implements AutoCloseable {
     private static final double LOOP_PERIOD_SECS = 0.02;
 
     private final ShooterIO io;
@@ -33,10 +36,12 @@ public class Shooter extends SubsystemBase {
     private final ShooterIO.ShooterIOInputs inputs = new ShooterIO.ShooterIOInputs();
     private final ShooterIOOutputs outputs = new ShooterIOOutputs();
 
-    private final Debouncer leaderConnectedDebouncer = new Debouncer(0.5, DebounceType.kFalling);
-    private final Debouncer followerConnectedDebouncer = new Debouncer(0.5, DebounceType.kFalling);
-    private final Alert leaderDisconnected = new Alert("Flywheel leader motor disconnected!", AlertType.kError);
-    private final Alert followerDisconnected = new Alert("Flywheel follower motor disconnected!", AlertType.kError);
+    private final Debouncer leaderConnectedDebouncer = new Debouncer(0.5, DebounceType.FALLING);
+    private final Debouncer followerConnectedDebouncer = new Debouncer(0.5, DebounceType.FALLING);
+    private static final java.util.concurrent.atomic.AtomicInteger nextAlertId = new java.util.concurrent.atomic.AtomicInteger();
+    private final String alertId = "shooter-" + nextAlertId.getAndIncrement();
+    private final Alert leaderDisconnected = new Alert(alertId + "-leader-disconnected", "Flywheel leader motor disconnected!", Level.HIGH);
+    private final Alert followerDisconnected = new Alert(alertId + "-follower-disconnected", "Flywheel follower motor disconnected!", Level.HIGH);
 
     // Requested behavior, set by commands.
     private double goalRadsPerSec = 0.0;
@@ -85,7 +90,7 @@ public class Shooter extends SubsystemBase {
 
     /** Hold the enabled idle speed with the same velocity loop used for shooting. */
     public void setIdle() {
-        if (!DriverStation.isEnabled() || pitCoastMode || !idleAllowed.getAsBoolean()) {
+        if (!RobotState.isEnabled() || pitCoastMode || !idleAllowed.getAsBoolean()) {
             stop();
             return;
         }
@@ -155,7 +160,7 @@ public class Shooter extends SubsystemBase {
         outputs.kP = ShooterConstants.kP;
         outputs.kD = ShooterConstants.kD;
 
-        if (DriverStation.isDisabled() || pitCoastMode || (goalRadsPerSec <= 0.0 && Double.isNaN(characterizationVolts))) {
+        if (RobotState.isDisabled() || pitCoastMode || (goalRadsPerSec <= 0.0 && Double.isNaN(characterizationVolts))) {
             stopOutputs();
         } else if (!Double.isNaN(characterizationVolts)) {
             outputs.mode = ShooterIOOutputMode.VOLTAGE;
@@ -168,32 +173,33 @@ public class Shooter extends SubsystemBase {
 
         io.applyOutputs(outputs);
 
-        double now = Timer.getFPGATimestamp();
-        if (edu.wpi.first.wpilibj.RobotBase.isReal() && now < nextTelemetry) return;
+        double now = Timer.getTimestamp();
+        if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
         nextTelemetry = now + 0.5;
-        SmartDashboard.putNumber("Shooter/GoalRPM", getGoalRPM());
-        SmartDashboard.putNumber("Shooter/CurrentRPM", getCurrentRPM());
-        SmartDashboard.putBoolean("Shooter/AtTarget", atTarget());
-        SmartDashboard.putBoolean("Shooter/LeaderConnected", inputs.leaderConnected);
-        SmartDashboard.putBoolean("Shooter/FollowerConnected", inputs.followerConnected);
-        SmartDashboard.putNumber("Shooter/VelocityRadsPerSec", inputs.velocityRadsPerSec);
-        SmartDashboard.putNumber("Shooter/LeaderPositionRotations", inputs.leaderPositionRotations);
-        SmartDashboard.putNumber("Shooter/LeaderVelocityRPS", inputs.leaderVelocityRPS);
-        SmartDashboard.putNumber("Shooter/LeaderAppliedVolts", inputs.leaderAppliedVolts);
-        SmartDashboard.putNumber("Shooter/LeaderCurrentAmps", inputs.leaderCurrentAmps);
-        SmartDashboard.putNumber("Shooter/LeaderTempCelsius", inputs.leaderTempCelsius);
-        SmartDashboard.putNumber("Shooter/FollowerPositionRotations", inputs.followerPositionRotations);
-        SmartDashboard.putNumber("Shooter/FollowerVelocityRPS", inputs.followerVelocityRPS);
-        SmartDashboard.putNumber("Shooter/FollowerAppliedVolts", inputs.followerAppliedVolts);
-        SmartDashboard.putNumber("Shooter/FollowerCurrentAmps", inputs.followerCurrentAmps);
-        SmartDashboard.putNumber("Shooter/FollowerTempCelsius", inputs.followerTempCelsius);
-        SmartDashboard.putNumber("Shooter/LeaderRPM", inputs.leaderVelocityRPS * 60.0);
-        SmartDashboard.putNumber("Shooter/FollowerRPM", inputs.followerVelocityRPS * 60.0);
+        Dashboard.putNumber("Shooter/SupplyVoltage", inputs.supplyVoltage);
+        Dashboard.putNumber("Shooter/GoalRPM", getGoalRPM());
+        Dashboard.putNumber("Shooter/CurrentRPM", getCurrentRPM());
+        Dashboard.putBoolean("Shooter/AtTarget", atTarget());
+        Dashboard.putBoolean("Shooter/LeaderConnected", inputs.leaderConnected);
+        Dashboard.putBoolean("Shooter/FollowerConnected", inputs.followerConnected);
+        Dashboard.putNumber("Shooter/VelocityRadsPerSec", inputs.velocityRadsPerSec);
+        Dashboard.putNumber("Shooter/LeaderPositionRotations", inputs.leaderPositionRotations);
+        Dashboard.putNumber("Shooter/LeaderVelocityRPS", inputs.leaderVelocityRPS);
+        Dashboard.putNumber("Shooter/LeaderAppliedVolts", inputs.leaderAppliedVolts);
+        Dashboard.putNumber("Shooter/LeaderCurrentAmps", inputs.leaderCurrentAmps);
+        Dashboard.putNumber("Shooter/LeaderTempCelsius", inputs.leaderTempCelsius);
+        Dashboard.putNumber("Shooter/FollowerPositionRotations", inputs.followerPositionRotations);
+        Dashboard.putNumber("Shooter/FollowerVelocityRPS", inputs.followerVelocityRPS);
+        Dashboard.putNumber("Shooter/FollowerAppliedVolts", inputs.followerAppliedVolts);
+        Dashboard.putNumber("Shooter/FollowerCurrentAmps", inputs.followerCurrentAmps);
+        Dashboard.putNumber("Shooter/FollowerTempCelsius", inputs.followerTempCelsius);
+        Dashboard.putNumber("Shooter/LeaderRPM", inputs.leaderVelocityRPS * 60.0);
+        Dashboard.putNumber("Shooter/FollowerRPM", inputs.followerVelocityRPS * 60.0);
         double motorTargetRPM = outputs.mode == ShooterIOOutputMode.COAST ? 0.0
             : !Double.isNaN(characterizationVolts) ? Double.NaN
             : Units.radiansPerSecondToRotationsPerMinute(outputs.velocityRadsPerSec) / ShooterConstants.FLYWHEEL_GEAR_RATIO;
-        SmartDashboard.putNumber("Shooter/LeaderTargetRPM", motorTargetRPM);
-        SmartDashboard.putNumber("Shooter/FollowerTargetRPM", edu.wpi.first.wpilibj.RobotBase.isReal() ? -motorTargetRPM : motorTargetRPM);
+        Dashboard.putNumber("Shooter/LeaderTargetRPM", motorTargetRPM);
+        Dashboard.putNumber("Shooter/FollowerTargetRPM", org.wpilib.framework.RobotBase.isReal() ? -motorTargetRPM : motorTargetRPM);
 
     }
 
@@ -203,27 +209,28 @@ public class Shooter extends SubsystemBase {
         // once back-EMF eats most of the bus. The Talon's stator limit is the last ceiling.
         // Hub shots run at up to ~85% of free speed through the 12:18 reduction, so planning against
         // a pessimistic bus (6328 used 10 V in sim) would stall the ramp short of the goal.
-        double vBus = RobotController.getBatteryVoltage();
-        double supplyBudget = DriverStation.isAutonomous()
+        // The Pi has no controller-board VIN sensor. Real IO supplies the Talon CAN measurement.
+        double vBus = Double.isFinite(inputs.supplyVoltage) ? Math.max(0.0, inputs.supplyVoltage) : 0.0;
+        double supplyBudget = RobotState.isAutonomous()
             ? ShooterConstants.FLYWHEEL_SUPPLY_BUDGET_AUTO
             : ShooterConstants.FLYWHEEL_SUPPLY_BUDGET_TELEOP;
         double powerBudget = supplyBudget * vBus * ShooterConstants.FLYWHEEL_EFFICIENCY;
         var gearbox = ShooterConstants.FLYWHEEL_GEARBOX;
-        double backEmf = setpointRadsPerSec / gearbox.KvRadPerSecPerVolt;
+        double backEmf = setpointRadsPerSec / gearbox.Kv;
 
         double maxStatorCurrent =
-            (-backEmf + Math.sqrt(backEmf * backEmf + 4.0 * gearbox.rOhms * powerBudget))
-                / (2.0 * gearbox.rOhms);
-        double voltageLimitedCurrent = Math.max(0.0, (vBus - backEmf) / gearbox.rOhms);
+            (-backEmf + Math.sqrt(backEmf * backEmf + 4.0 * gearbox.R * powerBudget))
+                / (2.0 * gearbox.R);
+        double voltageLimitedCurrent = Math.max(0.0, (vBus - backEmf) / gearbox.R);
         maxStatorCurrent = Math.min(maxStatorCurrent, voltageLimitedCurrent);
         maxStatorCurrent = Math.min(maxStatorCurrent,
             ShooterConstants.FLYWHEEL_STATOR_CURRENT_LIMIT * ShooterConstants.FLYWHEEL_MOTOR_COUNT);
 
         // Friction eats the torque that kS volts buys.
         double maxAccelFromCurrent =
-            (gearbox.getTorque(maxStatorCurrent) - gearbox.getTorque(ShooterConstants.FF_kS / gearbox.rOhms))
+            (gearbox.getTorque(maxStatorCurrent) - gearbox.getTorque(ShooterConstants.FF_kS / gearbox.R))
                 / ShooterConstants.FLYWHEEL_MOI;
-        maxAccelFromCurrent = MathUtil.clamp(maxAccelFromCurrent, 0.0, ShooterConstants.FLYWHEEL_MAX_ACCELERATION);
+        maxAccelFromCurrent = Math.clamp(maxAccelFromCurrent, 0.0, ShooterConstants.FLYWHEEL_MAX_ACCELERATION);
 
         // Slowing down must not depend on available positive acceleration. At low battery
         // voltage the spin-up ceiling can be zero above the achievable free speed; using
@@ -320,13 +327,13 @@ public class Shooter extends SubsystemBase {
     private void reportCharacterization(double[] samples) {
         double n = samples[0];
         if (n < 2) {
-            SmartDashboard.putString("Shooter/FF/Status", "Not enough samples");
+            Dashboard.putString("Shooter/FF/Status", "Not enough samples");
             return;
         }
         double sumX = samples[1], sumY = samples[2], sumXY = samples[3], sumX2 = samples[4];
         double denominator = n * sumX2 - sumX * sumX;
         if (denominator == 0.0) {
-            SmartDashboard.putString("Shooter/FF/Status", "Flywheel never moved");
+            Dashboard.putString("Shooter/FF/Status", "Flywheel never moved");
             return;
         }
         double kV = (n * sumXY - sumX * sumY) / denominator;
@@ -335,10 +342,16 @@ public class Shooter extends SubsystemBase {
         withinTolerancekS = Math.abs(kS - ShooterConstants.FF_kS) <= ShooterConstants.FF_kS_TOLERANCE;
         withinTolerancekV = Math.abs(kV - ShooterConstants.FF_kV) <= ShooterConstants.FF_kV_TOLERANCE;
 
-        SmartDashboard.putString("Shooter/FF/Status", "Complete");
-        SmartDashboard.putNumber("Shooter/FF/kS", kS);
-        SmartDashboard.putNumber("Shooter/FF/kV", kV);
-        SmartDashboard.putBoolean("Shooter/FF/WithinTolerancekS", withinTolerancekS);
-        SmartDashboard.putBoolean("Shooter/FF/WithinTolerancekV", withinTolerancekV);
+        Dashboard.putString("Shooter/FF/Status", "Complete");
+        Dashboard.putNumber("Shooter/FF/kS", kS);
+        Dashboard.putNumber("Shooter/FF/kV", kV);
+        Dashboard.putBoolean("Shooter/FF/WithinTolerancekS", withinTolerancekS);
+        Dashboard.putBoolean("Shooter/FF/WithinTolerancekV", withinTolerancekV);
+    }
+    @Override
+    public void close() {
+        leaderDisconnected.close();
+        followerDisconnected.close();
+        org.wpilib.command2.CommandScheduler.getInstance().unregisterSubsystem(this);
     }
 }
