@@ -138,7 +138,7 @@ class IntakeTest {
         io.position = IntakeConstants.EXTENDED_POSITION_ROTATIONS * 0.4;
         io.velocity = 2.0;
         intake.periodic();
-        assertEquals(2500, io.roller);
+        assertEquals(IntakeConstants.ROLLER_RPM, io.roller);
         SimHooks.stepTiming(IntakeConstants.ROLLER_EXTENSION_SETTLE_SECONDS + 0.01);
         intake.periodic();
         assertEquals(IntakeConstants.ROLLER_RPM, io.roller);
@@ -250,7 +250,7 @@ class IntakeTest {
         assertEquals(1, intake.getDeploySpikeCount());
         assertTrue(intake.isExtensionLimitReached());
         assertTrue(io.stopped);
-        assertEquals(2500, io.roller); // Physical limit overrides the inaccurate encoder fraction.
+        assertEquals(IntakeConstants.ROLLER_RPM, io.roller); // Physical limit overrides the inaccurate encoder fraction.
         int requests = io.positionRequests;
         currentFor(0, 1.0);
         assertEquals(requests, io.positionRequests); // Must not resume pushing the hard stop.

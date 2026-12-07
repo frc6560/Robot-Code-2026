@@ -176,6 +176,7 @@ public class Shooter extends SubsystemBase implements AutoCloseable {
         double now = Timer.getTimestamp();
         if (org.wpilib.framework.RobotBase.isReal() && now < nextTelemetry) return;
         nextTelemetry = now + 0.5;
+        Dashboard.putNumber("Power/TalonSupplyVolts", inputs.supplyVoltage);
         Dashboard.putNumber("Shooter/SupplyVoltage", inputs.supplyVoltage);
         Dashboard.putNumber("Shooter/GoalRPM", getGoalRPM());
         Dashboard.putNumber("Shooter/CurrentRPM", getCurrentRPM());

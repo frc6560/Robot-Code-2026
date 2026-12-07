@@ -5,6 +5,7 @@
 package frc.robot;
 
 import frc.robot.utility.Dashboard;
+import org.wpilib.driverstation.DriverStation;
 import org.wpilib.framework.TimedRobot;
 import org.wpilib.system.DataLogManager;
 import com.ctre.phoenix6.SignalLogger;
@@ -30,10 +31,11 @@ public class Robot extends TimedRobot
   private final Timer disabledTimer;
   public Robot()
   {
-    // Disable vendor file recording before constructing hardware.
+    // Use WPILib's log for NetworkTables and Driver Station data.
     SignalLogger.enableAutoLogging(false);
     SignalLogger.stop();
-    DataLogManager.stop();
+    DataLogManager.start();
+    DriverStation.startDataLog(DataLogManager.getLog());
     instance = this;
     // WPILib 2027 initializes the robot in its constructor instead of robotInit().
     m_robotContainer = new RobotContainer();
