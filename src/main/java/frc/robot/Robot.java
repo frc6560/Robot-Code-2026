@@ -34,7 +34,7 @@ public class Robot extends TimedRobot
     // Use WPILib's log for NetworkTables and Driver Station data.
     SignalLogger.enableAutoLogging(false);
     SignalLogger.stop();
-    DataLogManager.start();
+    DataLogManager.start("/home/systemcore/logs");
     DriverStation.startDataLog(DataLogManager.getLog());
     instance = this;
     // WPILib 2027 initializes the robot in its constructor instead of robotInit().
