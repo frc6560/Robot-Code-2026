@@ -20,11 +20,20 @@ import frc.robot.subsystems.intake.Intake;
 class RobotContainerDriverControlsTest {
     private static final int DRIVER_PORT = Constants.OperatorConstants.DRIVER_CONTROLLER_PORT;
     private static final int BUTTON_BOARD_PORT = Constants.OperatorConstants.BUTTON_BOARD_PORT;
-    @BeforeAll static void initializeHal() { assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting(); }
+    @BeforeAll static void initializeHal() {
+        assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
+        TestDrivetrain.useForRobotContainer();
+    }
     @AfterEach void resetState() {
         CommandScheduler.getInstance().cancelAll();
         DriverStationSim.resetData();
         DriverStationSim.notifyNewData();
+        // Fake camera frames stay in NetworkTables; clear them so the next test's vision ignores them.
+        var nt = org.wpilib.networktables.NetworkTableInstance.getDefault();
+        for (String camera : Constants.LimelightConstants.LIMELIGHT_NAMES) {
+            nt.getTable(camera).getEntry("botpose_wpiblue").setDoubleArray(new double[0]);
+            nt.getTable(camera).getEntry("botpose_orb_wpiblue").setDoubleArray(new double[0]);
+        }
     }
 
     @Test void driverControlsOwnIntakeAimAndManualFeed() throws Exception {
@@ -32,8 +41,8 @@ class RobotContainerDriverControlsTest {
         DriverStationSim.setEnabled(true);
         DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.setAllianceStationId(AllianceStationID.UNKNOWN);
-        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 5);
-        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 9);
+        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 6);
+        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 11);
         DriverStationSim.setJoystickGamepadType(DRIVER_PORT, org.wpilib.driverstation.GenericHID.HIDType.XBOX_ONE.value);
         DriverStationSim.setJoystickButtonsMaximumIndex(BUTTON_BOARD_PORT, 10);
         DriverStationSim.notifyNewData();
@@ -62,7 +71,7 @@ class RobotContainerDriverControlsTest {
         Intake intake = getField(container, "intake", Intake.class);
         // LT collects without feeding either indexer. Release stops the rack too.
         setTrigger(XboxController.Axis.LEFT_TRIGGER, true);
-        assertTrue(getField(intake, "forceExtendRequested", Boolean.class));
+        assertTrue(getField(intake, "rackRequested", Boolean.class));
         assertEquals(Constants.IntakeConstants.EXTENDED_POSITION_ROTATIONS,
             Dashboard.getNumber("Intake/DeployTargetRotations", -1));
         assertEquals(0, indexer.getTunnelTargetRPM());
@@ -72,7 +81,7 @@ class RobotContainerDriverControlsTest {
         setTrigger(XboxController.Axis.LEFT_TRIGGER, true);
         setButton(XboxController.Button.RIGHT_BUMPER, true);
         assertEquals(0, Dashboard.getNumber("Intake/DeployTargetRotations", -1));
-        assertTrue(getField(intake, "forceRetractRequested", Boolean.class));
+        assertTrue(getField(intake, "rackRequested", Boolean.class));
         setButton(XboxController.Button.RIGHT_BUMPER, false);
         assertFalse(getField(intake, "rackRequested", Boolean.class));
         assertEquals(0, Dashboard.getNumber("Intake/DeployTargetRotations", -1));
@@ -103,14 +112,6 @@ class RobotContainerDriverControlsTest {
         assertEquals(0, indexer.getFloorTargetRPM());
         assertEquals(0, Dashboard.getNumber("Intake/LeftRollerMotorTargetRPM", 99));
 
-        setTrigger(XboxController.Axis.LEFT_TRIGGER, true);
-        setButton(XboxController.Button.A, true);
-        assertTrue(intake.isExtensionLimitReached());
-        assertTrue(intake.atDeployTarget());
-        setButton(XboxController.Button.A, false);
-        setTrigger(XboxController.Axis.LEFT_TRIGGER, false);
-        assertFalse(intake.isExtensionLimitReached());
-
         setBoard(3, true);
         assertEquals(1500, indexer.getTunnelTargetRPM());
         assertEquals(1200, indexer.getFloorTargetRPM());
@@ -122,24 +123,24 @@ class RobotContainerDriverControlsTest {
         assertEquals(3000, shooter.getGoalRPM(), 1e-6);
         assertEquals(0, indexer.getTunnelTargetRPM()); // Unknown alliance: spin, but do not feed.
         assertEquals(0, indexer.getFloorTargetRPM());
-        assertTrue(getField(intake, "forceRetractRequested", Boolean.class));
+        assertTrue(getField(intake, "rackRequested", Boolean.class));
         assertSame(CommandScheduler.getInstance().requiring(indexer),
             CommandScheduler.getInstance().requiring(intake));
         setBoard(3, false);
         assertEquals("FuelShootCommand", CommandScheduler.getInstance().requiring(indexer).getName());
-        // Keep RT held after the wall spike: aiming remains active but rack output stays off.
+        // Keep RT held: aiming remains active and the rack holds its retracted encoder target.
         SimHooks.pauseTiming();
         try {
             for (int i = 0; i < 130; i++) {
                 SimHooks.stepTiming(0.02);
                 runCycles(1);
             }
-            assertTrue(intake.isRetractionLimitReached());
+            assertTrue(intake.atDeployTarget());
             for (int i = 0; i < 150; i++) {
                 SimHooks.stepTiming(0.02);
                 runCycles(1);
             }
-            assertTrue(intake.isRetractionLimitReached());
+            assertTrue(intake.atDeployTarget());
             assertEquals(0, Dashboard.getNumber("Intake/DeployAppliedVolts", 99));
             assertEquals("FuelShootCommand", CommandScheduler.getInstance().requiring(indexer).getName());
         } finally {
@@ -200,8 +201,8 @@ class RobotContainerDriverControlsTest {
         DriverStationSim.setDsAttached(true);
         DriverStationSim.setEnabled(true);
         DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
-        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 5);
-        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 9);
+        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 6);
+        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 11);
         DriverStationSim.setJoystickGamepadType(DRIVER_PORT, org.wpilib.driverstation.GenericHID.HIDType.XBOX_ONE.value);
         DriverStationSim.notifyNewData();
         RobotContainer container = new RobotContainer();
@@ -267,8 +268,8 @@ class RobotContainerDriverControlsTest {
         DriverStationSim.setEnabled(true);
         DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
-        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 5);
-        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 9);
+        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 6);
+        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 11);
         DriverStationSim.setJoystickGamepadType(DRIVER_PORT, org.wpilib.driverstation.GenericHID.HIDType.XBOX_ONE.value);
         DriverStationSim.notifyNewData();
         RobotContainer container = new RobotContainer();
@@ -312,8 +313,8 @@ class RobotContainerDriverControlsTest {
         DriverStationSim.setEnabled(true);
         DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.TELEOPERATED);
         DriverStationSim.setAllianceStationId(AllianceStationID.UNKNOWN);
-        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 5);
-        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 9);
+        DriverStationSim.setJoystickAxesMaximumIndex(DRIVER_PORT, 6);
+        DriverStationSim.setJoystickButtonsMaximumIndex(DRIVER_PORT, 11);
         DriverStationSim.setJoystickGamepadType(DRIVER_PORT, org.wpilib.driverstation.GenericHID.HIDType.XBOX_ONE.value);
         DriverStationSim.notifyNewData();
         RobotContainer container = new RobotContainer();
@@ -347,7 +348,7 @@ class RobotContainerDriverControlsTest {
         assertEquals(0, indexer.getTunnelTargetRPM());
         assertNotSame(raw, CommandScheduler.getInstance().requiring(container.getDrivebase()));
         assertNotSame(raw, CommandScheduler.getInstance().requiring(intake));
-        assertFalse(getField(intake, "forceRetractRequested", Boolean.class));
+        assertFalse(getField(intake, "rackRequested", Boolean.class));
         setTrigger(XboxController.Axis.RIGHT_TRIGGER, true);
         assertSame(raw, CommandScheduler.getInstance().requiring(indexer));
         assertEquals(2400, shooter.getGoalRPM(), 1e-6);

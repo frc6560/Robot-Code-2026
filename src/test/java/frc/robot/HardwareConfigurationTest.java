@@ -60,7 +60,7 @@ class HardwareConfigurationTest {
         assertEquals(16, Constants.IndexerConstants.TUNNEL_MOTOR_ID);
         assertEquals(36, Constants.IntakeConstants.LEFT_ROLLER_MOTOR_ID);
         assertEquals(18, Constants.IntakeConstants.RIGHT_ROLLER_MOTOR_ID);
-        assertEquals(26, Constants.IntakeConstants.DEPLOY_MOTOR_ID);
+        assertEquals(20, Constants.IntakeConstants.DEPLOY_MOTOR_ID);
     }
 
     @Test
@@ -79,12 +79,12 @@ class HardwareConfigurationTest {
 
     @Test
     void rackEnableTargetAndLimitMatchRequestedQuickTestRotations() {
-        assertEquals(26, Constants.IntakeConstants.DEPLOY_MOTOR_ID,
+        assertEquals(20, Constants.IntakeConstants.DEPLOY_MOTOR_ID,
             "Extension motor's confirmed CAN ID");
         assertEquals("Canivore", Constants.IntakeConstants.CAN_BUS,
             "Extension motor is wired to the CANivore");
         assertEquals(0, Constants.IntakeConstants.RETRACTED_POSITION_ROTATIONS);
-        assertEquals(9.5, Constants.IntakeConstants.EXTENDED_POSITION_ROTATIONS);
-        assertEquals(2500.0, Constants.IntakeConstants.ROLLER_RPM);
+        assertEquals(2.3, Constants.IntakeConstants.EXTENDED_POSITION_ROTATIONS);
+        assertEquals(4500.0, Constants.IntakeConstants.ROLLER_RPM);
     }
 }

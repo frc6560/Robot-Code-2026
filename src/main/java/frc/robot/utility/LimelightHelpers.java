@@ -765,8 +765,9 @@ public class LimelightHelpers {
         double tagDist = extractArrayEntry(poseArray, 9);
         double tagArea = extractArrayEntry(poseArray, 10);
         
-        // Convert server timestamp from microseconds to seconds and adjust for latency
-        double adjustedTimestamp = (timestamp / 1000000.0) - (latency / 1000.0);
+        // WPILib 2027 NetworkTables timestamps are in nanoseconds (2026 used microseconds).
+        // Convert to seconds and adjust for latency.
+        double adjustedTimestamp = (timestamp / 1e9) - (latency / 1000.0);
     
         RawFiducial[] rawFiducials = hasRawDetails && tagCount > 0
             ? new RawFiducial[tagCount] : NO_POSE_FIDUCIALS;

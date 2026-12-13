@@ -16,10 +16,12 @@ public class AutoModeChooser {
         choices.put("Red Left", competitionAuto.apply("non-human", true));
         choices.put("Red Center", competitionAuto.apply("hub", true));
         choices.put("Red Right", competitionAuto.apply("human", true));
+        // Name each auto after its choice so the selected one is identifiable in logs and tests.
+        choices.replaceAll((name, command) -> command.withName(name));
         choices.forEach(autoChooser::add);
         autoChooser.addDefault("Blue Center", choices.get("Blue Center"));
-        autoChooser.add("Backup - Back Up and Shoot", backup);
-        autoChooser.add("Idle", factory.getNoAuto());
+        autoChooser.add("Backup - Back Up and Shoot", backup.withName("Backup - Back Up and Shoot"));
+        autoChooser.add("Idle", factory.getNoAuto().withName("Idle"));
     }
 
     public Selectable<Command> getAutoChooser() { return autoChooser; }

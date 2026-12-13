@@ -19,6 +19,7 @@ import frc.robot.utility.Dashboard;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import yams.commands2.swerve.SwerveInputStream;
 import org.wpilib.math.geometry.Pose3d;
@@ -61,8 +62,10 @@ public class RobotContainer {
     private final ManualControls m_Controls = new ManualControls(OperatorConstants.BUTTON_BOARD_PORT);
 
      // The robot's subsystems and commands are defined here...
-    private final SwerveSubsystem drivebase  = new SwerveSubsystem(new File(Filesystem.getDeployDirectory(),
-    "swerve/falcon"));
+    /** Tests replace this so every RobotContainer in one test run shares a single drivetrain. */
+    static Supplier<SwerveSubsystem> drivebaseFactory =
+        () -> new SwerveSubsystem(new File(Filesystem.getDeployDirectory(), "swerve/falcon"));
+    private final SwerveSubsystem drivebase = drivebaseFactory.get();
     private final VisionSubsystem vision;
 
     private final Shooter shooter;
@@ -207,7 +210,7 @@ public class RobotContainer {
             drivebase::getPose, drivebase::getRobotVelocity, Commands.none(), () -> true,
             () -> pitCoastMode, fuelShotModel, fuelCalibrationStatus);
         manualAlignedShotWithIntake = manualAlignedShotCommand
-            .alongWith(Commands.startEnd(intake::requestForceRetracted, intake::stop, intake))
+            .alongWith(Commands.startEnd(intake::requestRackRetracted, intake::stop, intake))
             .withName("FuelShootManuallyAligned");
         return manualAlignedShotWithIntake;
     }
@@ -218,7 +221,7 @@ public class RobotContainer {
             () -> clampSpeedsForShooting(driveAngularVelocity.get()),
             () -> pitCoastMode, fuelShotModel, fuelCalibrationStatus, false);
         shotWithIntake = shotCommand
-            .alongWith(Commands.startEnd(intake::requestForceRetracted, intake::stop, intake))
+            .alongWith(Commands.startEnd(intake::requestRackRetracted, intake::stop, intake))
             .withName("FuelShootCommand");
         return shotWithIntake;
     }
@@ -320,7 +323,7 @@ public class RobotContainer {
             .onTrue(Commands.runOnce(() -> {
                 if (outtake.getAsBoolean()) return;
                 cancelShotCommand();
-                intake.requestForceRetracted();
+                intake.requestRackRetracted();
             }))
             .onFalse(Commands.runOnce(() -> {
                 if (RobotState.isTeleopEnabled()) intake.stop();
@@ -330,7 +333,7 @@ public class RobotContainer {
             .onTrue(Commands.runOnce(() -> {
                 if (rackRetract.getAsBoolean() || outtake.getAsBoolean()) return;
                 cancelShotCommand();
-                intake.requestForceExtended();
+                intake.requestRackExtended();
                 intake.setRollersRequested(true);
             }))
             .onFalse(Commands.runOnce(() -> {
@@ -349,9 +352,6 @@ public class RobotContainer {
 
         driverXbox.menu().
           onTrue(Commands.runOnce(drivebase::zeroNoAprilTagsGyro, drivebase).ignoringDisable(true));
-        driverXbox.a()
-          .and(RobotState::isTeleopEnabled).and(() -> !pitCoastMode)
-          .onTrue(Commands.runOnce(intake::confirmFullyExtended, intake));
 
         // Driver Back/View toggles a zero-output coast mode so every mechanism can be moved by hand.
         driverXbox.view()

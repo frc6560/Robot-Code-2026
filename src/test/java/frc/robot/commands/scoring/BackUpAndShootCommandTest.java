@@ -40,7 +40,7 @@ class BackUpAndShootCommandTest {
 
     @BeforeAll static void initialize() {
         assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
-        drive = new SwerveSubsystem(new File(Filesystem.getDeployDirectory(), "swerve/falcon"));
+        drive = frc.robot.TestDrivetrain.get();
     }
 
     @BeforeEach void setup() {

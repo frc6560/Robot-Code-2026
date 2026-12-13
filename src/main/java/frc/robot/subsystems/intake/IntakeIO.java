@@ -34,22 +34,16 @@ public interface IntakeIO {
 
     default void setDeployPosition(double motorRotations) {}
 
-    /** Drive inward past the encoder soft limit until a confirmed wall stall or release. */
-    default void forceRetract() {}
+    /** Drive the rack at a fixed voltage, ignoring the encoder soft limits (finding the extended stop). */
+    default void setDeployVoltage(double volts) {}
 
-    /** Drive outward until a confirmed sustained current spike or release. */
-    default void forceExtend() {}
-
-    /** Stop at the confirmed retracted wall and establish the physical zero reference. */
-    default void finishForceRetract() { stopDeploy(); }
+    /** Tell the motor encoder that the rack is currently at this many rotations. */
+    default void setDeployEncoderPosition(double rotations) {}
 
     default void stop() {}
 
     /** Stop only the extension motor; keep requested rollers available. */
     default void stopDeploy() {}
-
-    /** Physical extension end inferred from a sustained current spike or driver confirmation. */
-    default void setExtensionLimitReached(boolean reached) {}
 
     /** Select rack coast mode. */
     default void setCoastMode(boolean coast) {}

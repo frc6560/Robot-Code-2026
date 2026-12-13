@@ -56,16 +56,4 @@ class IntakeRollerConfigurationTest {
         assertTrue(boost.StatorCurrentLimitEnable && boost.SupplyCurrentLimitEnable);
         assertEquals(1.5, IntakeConstants.DEPLOY_STARTUP_SECONDS);
     }
-    @Test void forcedRetractionUsesNegativeVoltageAndBypassesOnlySoftwareLimits() {
-        var force = IntakeIOTalonFX.forceRetractControl();
-        assertTrue(force.Output < 0);
-        assertTrue(force.IgnoreSoftwareLimits);
-        assertFalse(force.IgnoreHardwareLimits);
-    }
-    @Test void forcedExtensionUsesPositiveVoltageAndPreservesHardwareLimits() {
-        var force = IntakeIOTalonFX.forceExtendControl();
-        assertTrue(force.Output > 0);
-        assertTrue(force.IgnoreSoftwareLimits);
-        assertFalse(force.IgnoreHardwareLimits);
-    }
 }

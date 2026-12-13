@@ -37,22 +37,12 @@ public class IntakeIOTalonFX implements IntakeIO {
     private final StatusCode configurationStatus;
     private boolean homed;
     private boolean stopped = true;
-    private boolean extensionLimitReached;
     private boolean rackFeedbackFresh;
     private double requestedRackPosition = Double.NaN;
     private final StartupCurrentLimit deployLimit;
-    private boolean forceRetracting;
-    private boolean forceExtending;
-    private final VoltageOut forceRetractRequest = forceRetractControl();
-    private final VoltageOut forceExtendRequest = forceExtendControl();
-
-    static VoltageOut forceRetractControl() {
-        return new VoltageOut(IntakeConstants.DEPLOY_FORCE_RETRACT_VOLTS).withIgnoreSoftwareLimits(true);
-    }
-
-    static VoltageOut forceExtendControl() {
-        return new VoltageOut(IntakeConstants.DEPLOY_FORCE_EXTEND_VOLTS).withIgnoreSoftwareLimits(true);
-    }
+    private final VoltageOut homingRequest = new VoltageOut(0).withIgnoreSoftwareLimits(true);
+    private boolean voltageMode;
+    private double voltageModeVolts = Double.NaN;
 
     private final BaseStatusSignal[] refreshGroup0;
     private final BaseStatusSignal[] refreshGroup1;
@@ -91,7 +81,8 @@ public class IntakeIOTalonFX implements IntakeIO {
             }, () -> {
                 motor.stopMotor();
             });
-        // Hardware-test assumption: rack is physically fully retracted at code startup.
+        // Rule: nothing may move on its own at match start, so the robot must be powered on
+        // with the intake fully retracted. That position becomes encoder zero.
         StatusCode zero = status.isOK()
             ? motor.setPosition(IntakeConstants.RETRACTED_POSITION_ROTATIONS) : status;
         homed = status.isOK() && zero.isOK();
@@ -167,15 +158,15 @@ public class IntakeIOTalonFX implements IntakeIO {
             homed = false;
         }
         rackFeedbackFresh = fresh && motor.isConnected();
-        deployLimit.update(RobotState.isEnabled() && !stopped && homed && rackFeedbackFresh,
-            false, forceRetracting || forceExtending || rackNeedsMotion());
+        deployLimit.update(RobotState.isEnabled() && !stopped && (homed || voltageMode) && rackFeedbackFresh,
+            false, voltageMode || rackNeedsMotion());
         inputs.deployStatorLimitAmps = deployLimit.appliedAmps();
         inputs.deployCurrentLimitOK = configurationStatus.isOK() && deployLimit.confirmed();
         inputs.deployConnected = rackFeedbackFresh;
         inputs.configured = configurationStatus.isOK();
         inputs.deployHomed = homed;
         inputs.deployPositionRotations = motor.getPosition().getValueAsDouble();
-        inputs.deployTargetRPS = stopped || forceRetracting || forceExtending
+        inputs.deployTargetRPS = stopped || voltageMode
             ? Double.NaN : motor.getClosedLoopReferenceSlope().getValueAsDouble();
         inputs.leftRollerPositionRotations = leftRoller.getPosition().getValueAsDouble();
         inputs.rightRollerPositionRotations = rightRoller.getPosition().getValueAsDouble();
@@ -213,9 +204,9 @@ public class IntakeIOTalonFX implements IntakeIO {
         if (homed && configurationStatus.isOK() && Double.isFinite(rotations)) {
             double commandedTarget = Math.clamp(rotations,
                 IntakeConstants.RETRACTED_POSITION_ROTATIONS, IntakeConstants.EXTENDED_POSITION_ROTATIONS);
-            boolean newMove = forceRetracting || forceExtending || !Double.isFinite(requestedRackPosition)
+            boolean newMove = voltageMode || !Double.isFinite(requestedRackPosition)
                 || requestedRackPosition != commandedTarget;
-            forceRetracting = forceExtending = false;
+            voltageMode = false;
             requestedRackPosition = commandedTarget;
             if (!deployLimit.update(RobotState.isEnabled() && rackFeedbackFresh, newMove, rackNeedsMotion())) {
                 return;
@@ -228,53 +219,37 @@ public class IntakeIOTalonFX implements IntakeIO {
         }
     }
 
-    @Override public void setExtensionLimitReached(boolean reached) {
-        extensionLimitReached = reached;
-        if (reached) requestedRackPosition = IntakeConstants.EXTENDED_POSITION_ROTATIONS;
-    }
-
-    @Override public void forceRetract() {
-        forceMove(false);
-    }
-
-    @Override public void forceExtend() {
-        forceMove(true);
-    }
-
-    private void forceMove(boolean extending) {
-        if (!RobotState.isEnabled() || !homed || !rackFeedbackFresh || !configurationStatus.isOK()) {
-            stop();
+    @Override public void setDeployVoltage(double volts) {
+        if (!RobotState.isEnabled() || !rackFeedbackFresh || !configurationStatus.isOK()
+                || !Double.isFinite(volts)) {
+            stopDeploy();
             return;
         }
-        boolean newMove = extending ? !forceExtending : !forceRetracting;
-        forceExtending = extending;
-        forceRetracting = !extending;
-        requestedRackPosition = extending ? IntakeConstants.EXTENDED_POSITION_ROTATIONS
-            : IntakeConstants.RETRACTED_POSITION_ROTATIONS;
-        if (!deployLimit.update(true, newMove, true)) {
-            return;
-        }
-        StatusCode control = motor.setControl(extending ? forceExtendRequest : forceRetractRequest);
+        boolean newMove = !voltageMode || volts != voltageModeVolts;
+        voltageMode = true;
+        voltageModeVolts = volts;
+        requestedRackPosition = Double.NaN;
+        if (!deployLimit.update(true, newMove, true)) return;
+        StatusCode control = motor.setControl(homingRequest.withOutput(volts));
         if (!control.isOK()) { stop(); return; }
         stopped = false;
     }
 
-    @Override public void finishForceRetract() {
-        stopDeploy();
-        StatusCode zero = motor.setPosition(IntakeConstants.RETRACTED_POSITION_ROTATIONS);
-        homed = configurationStatus.isOK() && zero.isOK();
+    @Override public void setDeployEncoderPosition(double rotations) {
+        StatusCode set = motor.setPosition(rotations);
+        homed = configurationStatus.isOK() && set.isOK();
     }
 
     @Override public void stopDeploy() {
         motor.stopMotor();
-        forceRetracting = forceExtending = false;
+        voltageMode = false;
         deployLimit.update(false, false, false);
         stopped = true;
     }
 
     @Override
     public void stop() {
-        forceRetracting = forceExtending = false;
+        voltageMode = false;
         requestedRackPosition = Double.NaN;
         deployLimit.update(false, false, false);
         motor.stopMotor();

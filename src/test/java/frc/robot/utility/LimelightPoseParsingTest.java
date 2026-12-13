@@ -31,8 +31,8 @@ class LimelightPoseParsingTest {
         assertNull(LimelightHelpers.parsePoseEstimate(packet(0, 18), 0, true));
     }
     @Test void preservesHeaderOnlyCountAndSharesEmptyDetails() {
-        var first = LimelightHelpers.parsePoseEstimate(packet(2, 11), 1_000_000, true);
-        var zero = LimelightHelpers.parsePoseEstimate(packet(0, 11), 1_000_000, false);
+        var first = LimelightHelpers.parsePoseEstimate(packet(2, 11), 1_000_000_000, true);
+        var zero = LimelightHelpers.parsePoseEstimate(packet(0, 11), 1_000_000_000, false);
         assertEquals(2, first.tagCount);
         assertEquals(0, first.rawFiducials.length);
         assertSame(first.rawFiducials, zero.rawFiducials);

@@ -9,44 +9,78 @@ import org.wpilib.system.Timer;
 import frc.robot.utility.Dashboard;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.IntakeConstants;
+import org.wpilib.smartdashboard.Mechanism2d;
+import org.wpilib.smartdashboard.MechanismLigament2d;
+import org.wpilib.util.Color8Bit;
 
-/** Rack requests with sustained-current physical endpoint stops and requested rollers. */
+/** Rack position requests on the motor encoder, plus requested rollers. */
 public class Intake extends SubsystemBase {
     private final IntakeIO io;
     private final IntakeIO.IntakeIOInputs inputs = new IntakeIO.IntakeIOInputs();
     private boolean pitCoastMode;
     private double target = IntakeConstants.RETRACTED_POSITION_ROTATIONS;
-    private double requestedDeployTarget = IntakeConstants.RETRACTED_POSITION_ROTATIONS;
+    private boolean rackExtendedRequested;
     private boolean rackRequested;
     private double nextTelemetry;
     private boolean rollerRequested;
     private java.util.function.BooleanSupplier teleopRollerRequest;
     private java.util.function.BooleanSupplier teleopOuttakeRequest = () -> false;
-    private double rollerTargetRPM;
-    private int deploySpikeCount;
-    private boolean extensionLimitReached;
-    private boolean forceRetractRequested, retractionLimitReached;
-    private boolean forceExtendRequested;
-    private double highCurrentSince = Double.NaN;
+    private double rollerTargetRPM; 
+
+    /**
+     * Whether the encoder zero can be trusted. The robot boots fully retracted (encoder 0) and
+     * extends go straight to EXTENDED_POSITION_ROTATIONS, the travel measured on the robot.
+     */
+    public enum HomingState {
+        /** Encoder zero from the retracted boot; extends and retracts are position moves. */
+        READY,
+        /** Motor rebooted, so the encoder no longer matches the rack. Power-cycle with the intake retracted. */
+        FAULT
+    }
+    private HomingState state = HomingState.READY;
+
 
     public enum State {
         RETRACTED_STOPPED, EXTENDED_STOPPED, EXTENDED_SPINNING, EXTENDED_OUTTAKING
     }
 
-    public Intake(IntakeIO io) { this.io = io; }
+    // Side view for the sim GUI / AdvantageScope ("Intake/Mechanism"): the rack is a bar that
+    // grows with the encoder reading. Color = HomingState: green ready, red fault. The thin
+    // white tick marks the extended target.
+    private static final double VIEW_UNITS_PER_ROTATION = 0.1;
+    private final Mechanism2d mechanism = new Mechanism2d(1.6, 0.6);
+    private final MechanismLigament2d rackBar;
+
+    public Intake(IntakeIO io) {
+        this.io = io;
+        mechanism.getRoot("robot", 0.05, 0.25)
+            .append(new MechanismLigament2d("frame", 0.45, 0, 14, new Color8Bit(90, 90, 100)));
+        rackBar = mechanism.getRoot("rack", 0.5, 0.25)
+            .append(new MechanismLigament2d("rack", 0.0, 0, 8, new Color8Bit(150, 150, 150)));
+        mechanism.getRoot("extendedMark",
+                0.5 + IntakeConstants.EXTENDED_POSITION_ROTATIONS * VIEW_UNITS_PER_ROTATION, 0.15)
+            .append(new MechanismLigament2d("mark", 0.2, 90, 2, new Color8Bit(255, 255, 255)));
+        Dashboard.putData("Intake/Mechanism", mechanism);
+    }
+
+    private void updateMechanismView() {
+        rackBar.setLength(Math.max(0.0, inputs.deployPositionRotations) * VIEW_UNITS_PER_ROTATION);
+        rackBar.setColor(switch (state) {
+            case READY -> new Color8Bit(40, 170, 80);
+            case FAULT -> new Color8Bit(210, 40, 40);
+        });
+    }
 
     /** Select a rack endpoint; periodic retains the request until the next selection. */
     public void requestRackRetracted() {
         stopRollers();
-        resetExtensionLimit();
-        requestedDeployTarget = IntakeConstants.RETRACTED_POSITION_ROTATIONS;
+        rackExtendedRequested = false;
         rackRequested = true;
     }
 
     public void requestRackExtended() {
         stopRollers();
-        resetExtensionLimit();
-        requestedDeployTarget = IntakeConstants.EXTENDED_POSITION_ROTATIONS;
+        rackExtendedRequested = true;
         rackRequested = true;
     }
 
@@ -64,29 +98,6 @@ public class Intake extends SubsystemBase {
         if (!requested) stopRollers();
     }
 
-    public void requestForceRetracted() {
-        requestRackRetracted();
-        forceRetractRequested = true;
-    }
-
-    public boolean isRetractionLimitReached() { return retractionLimitReached; }
-
-    public void requestForceExtended() {
-        requestRackExtended();
-        forceExtendRequested = true;
-    }
-
-    /** Driver confirms the physical endpoint without changing the encoder reference. */
-    public void confirmFullyExtended() {
-        if (!RobotState.isTeleopEnabled() || pitCoastMode || !isReady()) return;
-        requestedDeployTarget = target = IntakeConstants.EXTENDED_POSITION_ROTATIONS;
-        rackRequested = true;
-        forceExtendRequested = forceRetractRequested = retractionLimitReached = false;
-        extensionLimitReached = true;
-        highCurrentSince = Double.NaN;
-        io.setExtensionLimitReached(true);
-        io.stopDeploy();
-    }
 
     private void stopRollers() {
         rollerRequested = false;
@@ -94,46 +105,11 @@ public class Intake extends SubsystemBase {
         io.setRollerRPM(0.0);
     }
 
-    private void resetExtensionLimit() {
-        deploySpikeCount = 0;
-        extensionLimitReached = false;
-        forceExtendRequested = forceRetractRequested = retractionLimitReached = false;
-        highCurrentSince = Double.NaN;
-        io.setExtensionLimitReached(false);
-    }
-
     /** End of auto/pit mode: stop both mechanisms and clear persistent requests. */
     public void stop() {
         rackRequested = false;
         stopRollers();
-        resetExtensionLimit();
         io.stop();
-    }
-
-    public boolean isExtensionLimitReached() { return extensionLimitReached; }
-    public int getDeploySpikeCount() { return deploySpikeCount; }
-
-    private void updateExtensionLimit(double now) {
-        if (!rackRequested || (!forceRetractRequested
-                && requestedDeployTarget != IntakeConstants.EXTENDED_POSITION_ROTATIONS)
-                || !isReady() || !inputs.deployCurrentFresh
-                || !Double.isFinite(inputs.deployStatorCurrentAmps)) {
-            highCurrentSince = Double.NaN;
-            return;
-        }
-        double amps = Math.abs(inputs.deployStatorCurrentAmps);
-        if (amps <= IntakeConstants.DEPLOY_SPIKE_AMPS) highCurrentSince = Double.NaN;
-        else {
-            if (!Double.isFinite(highCurrentSince)) highCurrentSince = now;
-            if (now - highCurrentSince >= IntakeConstants.DEPLOY_SPIKE_SECONDS - 1e-9) {
-                deploySpikeCount++;
-                highCurrentSince = Double.NaN;
-                if (forceRetractRequested) {
-                    retractionLimitReached = true;
-                    io.finishForceRetract();
-                } else extensionLimitReached = true;
-            }
-        }
     }
 
     // Legacy intake/shot callers do not override the driver's rack selection.
@@ -150,11 +126,11 @@ public class Intake extends SubsystemBase {
         return inputs.configured && inputs.deployConnected && inputs.deployHomed;
     }
 
+    public HomingState getHomingState() { return state; }
+
     public boolean atDeployTarget() {
-        if (forceRetractRequested) return isReady() && retractionLimitReached;
-        if (forceExtendRequested) return isReady() && extensionLimitReached;
-        return isReady() && (target == IntakeConstants.EXTENDED_POSITION_ROTATIONS
-            ? extensionLimitReached : retractionLimitReached);
+        return isReady() && Math.abs(inputs.deployPositionRotations - target)
+            <= IntakeConstants.DEPLOY_POSITION_TOLERANCE_ROTATIONS;
     }
 
     public void setPitCoastMode(boolean enabled) {
@@ -170,21 +146,14 @@ public class Intake extends SubsystemBase {
         if (!enabled) {
             rackRequested = false;
             rollerRequested = false;
-            resetExtensionLimit();
         }
         double extensionNow = Timer.getTimestamp();
-        if (enabled && !pitCoastMode && !extensionLimitReached && !retractionLimitReached)
-            updateExtensionLimit(extensionNow);
-        io.setExtensionLimitReached(extensionLimitReached);
-        target = enabled
-            ? requestedDeployTarget
+        state = inputs.deployHomed ? HomingState.READY : HomingState.FAULT;
+        target = enabled && rackExtendedRequested
+            ? IntakeConstants.EXTENDED_POSITION_ROTATIONS
             : IntakeConstants.RETRACTED_POSITION_ROTATIONS;
         if (enabled && !pitCoastMode && rackRequested && isReady()) {
-            if (retractionLimitReached || extensionLimitReached)
-                io.stopDeploy();
-            else if (forceRetractRequested) io.forceRetract();
-            else if (forceExtendRequested) io.forceExtend();
-            else io.setDeployPosition(target);
+            io.setDeployPosition(target);
         } else {
             io.stopDeploy();
         }
@@ -194,8 +163,10 @@ public class Intake extends SubsystemBase {
         boolean rollerPermitted = enabled && !pitCoastMode && (rollerRequested || outtaking);
         rollerTargetRPM = rollerPermitted ? (outtaking ? -IntakeConstants.ROLLER_RPM : IntakeConstants.ROLLER_RPM) : 0.0;
         io.setRollerRPM(rollerTargetRPM);
+        updateMechanismView();
         if (org.wpilib.framework.RobotBase.isReal() && extensionNow < nextTelemetry) return;
         nextTelemetry = extensionNow + 0.5;
+        Dashboard.putString("Intake/HomingState", state.name());
         Dashboard.putNumber("Intake/DeployPositionRotations", inputs.deployPositionRotations);
         Dashboard.putNumber("Intake/DeployRPM", inputs.deployVelocityRPS * 60.0);
         Dashboard.putNumber("Intake/DeployTargetRPM", inputs.deployTargetRPS * 60.0);

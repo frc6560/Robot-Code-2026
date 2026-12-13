@@ -462,8 +462,6 @@ public final class Constants {
     public static final double DEPLOY_STARTUP_STATOR_CURRENT_LIMIT = 60.0;
     public static final double DEPLOY_STARTUP_SECONDS = 1.5;
     public static final double DEPLOY_CURRENT_CONFIG_TIMEOUT_SECONDS = 0.005;
-    public static final double DEPLOY_FORCE_RETRACT_VOLTS = -12.0;
-    public static final double DEPLOY_FORCE_EXTEND_VOLTS = 12.0;
     public static final double ROLLER_SUPPLY_CURRENT_LIMIT = 40.0;
     public static final double ROLLER_STATOR_CURRENT_LIMIT = 40.0;
 
@@ -476,12 +474,26 @@ public final class Constants {
 
     // Rack positions are X44 motor rotations.
     public static final double RETRACTED_POSITION_ROTATIONS = 0.0;
-    // Operator-requested quick-test override for both target and forward soft limit.
-    // 9.5 motor rotations exceeds the 7.81 rotations calculated from measured travel.
-    public static final double EXTENDED_POSITION_ROTATIONS = 9.5;
+    // Extended target and forward soft limit. The extended hard stop measured on the robot
+    // (2026-12-12 log) is 2.39 rotations; stop just short of it.
+    public static final double EXTENDED_POSITION_ROTATIONS = 2.3;
     public static final double DEPLOY_POSITION_TOLERANCE_ROTATIONS = 0.25;
-    public static final double DEPLOY_SPIKE_AMPS = 40.0;
-    public static final double DEPLOY_SPIKE_SECONDS = 2.0;
+
+    // Hard-stop stall detection. Not used yet: extends go straight to EXTENDED_POSITION_ROTATIONS.
+    // Kept for the planned secondary check (blocked-rack alert, re-zero after a motor reboot).
+    public static final double HOMING_EXTEND_VOLTS = 3.0;
+    /** Ignore the motor's start-up current surge for this long after the measuring extend starts. */
+    public static final double HOMING_IGNORE_START_SECONDS = 0.25;
+    /** A hard stop is stator current at or above this... (must stay below DEPLOY_STATOR_CURRENT_LIMIT). */
+    public static final double HOMING_STALL_AMPS = 15.0;
+    /** ...while the rack moves slower than this... */
+    public static final double HOMING_STALL_VELOCITY_RPS = 0.1;
+    /** ...continuously for this long. */
+    public static final double HOMING_STALL_SECONDS = 0.15;
+    /** Stop and give up on this extend if no hard stop is found by then (the next extend retries). */
+    public static final double HOMING_TIMEOUT_SECONDS = 4.0;
+    /** A stall closer than this to retracted means something blocked the rack, not the real end stop. */
+    public static final double HOMING_MIN_TRAVEL_ROTATIONS = 2.0;
     public static final double ROLLER_EXTENSION_SETTLE_SECONDS = 0.15;
     public static final double ROLLER_MAX_DEPLOY_VELOCITY_RPS = 0.1;
 

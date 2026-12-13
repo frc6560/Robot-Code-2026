@@ -17,8 +17,11 @@ public class IntakeIOSim implements IntakeIO {
     private double target;
     private boolean closedLoop;
     private boolean coastMode;
-    private boolean forceRetracting;
-    private boolean forceExtending;
+    private double homingVolts = Double.NaN;
+    /** Physical rack position minus encoder reading; the sim starts retracted, like the robot must. */
+    private double encoderOffset;
+    /** Extended hard stop measured on the robot (2026-12-12 log), just past the 2.3 target. */
+    private static final double SIM_TRAVEL_ROTATIONS = 2.39;
 
     private static DCMotorSim createRollerSim() {
         return new DCMotorSim(Models.singleJointedArmFromPhysicalConstants(
@@ -39,30 +42,32 @@ public class IntakeIOSim implements IntakeIO {
 
     @Override
     public void updateInputs(IntakeIOInputs inputs) {
-        double volts = forceExtending && !coastMode ? IntakeConstants.DEPLOY_FORCE_EXTEND_VOLTS
-            : forceRetracting && !coastMode ? IntakeConstants.DEPLOY_FORCE_RETRACT_VOLTS
-            : closedLoop && !coastMode
-            ? Math.clamp((target - (deploySim.getAngularPosition() / (2.0 * Math.PI))) * 4.0, -12.0, 12.0)
+        double physical = deploySim.getAngularPosition() / (2.0 * Math.PI);
+        double volts = coastMode ? 0.0
+            : Double.isFinite(homingVolts) ? homingVolts
+            : closedLoop ? Math.clamp((target - (physical - encoderOffset)) * 4.0, -12.0, 12.0)
             : 0.0;
         deploySim.setInputVoltage(volts);
         deploySim.update(0.02);
-        boolean atRetractedWall = forceRetracting && (deploySim.getAngularPosition() / (2.0 * Math.PI)) <= 0.0;
-        if (atRetractedWall) deploySim.setState(0.0, 0.0);
-        boolean atExtendedWall = forceExtending
-            && (deploySim.getAngularPosition() / (2.0 * Math.PI)) >= IntakeConstants.EXTENDED_POSITION_ROTATIONS;
-        if (atExtendedWall) deploySim.setState(IntakeConstants.EXTENDED_POSITION_ROTATIONS * 2.0 * Math.PI, 0.0);
+        // Hard stops at both ends of the rack: the motor stalls there and draws high current.
+        physical = deploySim.getAngularPosition() / (2.0 * Math.PI);
+        boolean atWall = (physical <= 0.0 && volts < 0) || (physical >= SIM_TRAVEL_ROTATIONS && volts > 0);
+        if (physical <= 0.0 || physical >= SIM_TRAVEL_ROTATIONS) {
+            deploySim.setState(Math.clamp(physical, 0.0, SIM_TRAVEL_ROTATIONS) * 2.0 * Math.PI, 0.0);
+        }
         inputs.deployConnected = true;
         inputs.configured = true;
         inputs.deployHomed = true; // Starts retracted, like the hardware-test startup assumption.
-        inputs.deployPositionRotations = (deploySim.getAngularPosition() / (2.0 * Math.PI));
+        inputs.deployPositionRotations = deploySim.getAngularPosition() / (2.0 * Math.PI) - encoderOffset;
         inputs.deployTargetRPS = Double.NaN; // This simulation drives rack voltage without a velocity profile.
         inputs.leftRollerPositionRotations = (leftRollerSim.getAngularPosition() / (2.0 * Math.PI));
         inputs.rightRollerPositionRotations = (rightRollerSim.getAngularPosition() / (2.0 * Math.PI));
         inputs.deployVelocityRPS = (deploySim.getAngularVelocity() * 60.0 / (2.0 * Math.PI)) / 60.0;
         inputs.deployAppliedVolts = volts;
         inputs.deployCurrentAmps = Math.abs(deploySim.getCurrentDraw());
-        inputs.deployStatorCurrentAmps = atRetractedWall || atExtendedWall
-            ? IntakeConstants.DEPLOY_STARTUP_STATOR_CURRENT_LIMIT : inputs.deployCurrentAmps;
+        // The Talon caps stator current at its limit; at a hard stop it sits right at that cap.
+        inputs.deployStatorCurrentAmps = atWall ? IntakeConstants.DEPLOY_STATOR_CURRENT_LIMIT
+            : Math.min(inputs.deployCurrentAmps, IntakeConstants.DEPLOY_STATOR_CURRENT_LIMIT);
         inputs.deployCurrentFresh = true;
         inputs.rollerConnected = true;
         inputs.rollerConfigured = true;
@@ -77,25 +82,34 @@ public class IntakeIOSim implements IntakeIO {
 
     @Override
     public void setDeployPosition(double rotations) {
-        forceRetracting = forceExtending = false;
         target = Math.clamp(rotations, IntakeConstants.RETRACTED_POSITION_ROTATIONS,
             IntakeConstants.EXTENDED_POSITION_ROTATIONS);
         closedLoop = true;
+        homingVolts = Double.NaN;
+    }
+
+    @Override public void setDeployVoltage(double volts) {
+        homingVolts = volts;
+        closedLoop = false;
+    }
+
+    @Override public void setDeployEncoderPosition(double rotations) {
+        encoderOffset = deploySim.getAngularPosition() / (2.0 * Math.PI) - rotations;
     }
 
     @Override
     public void setRollerRPM(double rpm) { rollerRPM = rpm; }
 
     @Override public void stopDeploy() {
-        forceRetracting = forceExtending = false;
         closedLoop = false;
+        homingVolts = Double.NaN;
         deploySim.setInputVoltage(0.0);
     }
 
     @Override
     public void stop() {
-        forceRetracting = forceExtending = false;
         closedLoop = false;
+        homingVolts = Double.NaN;
         rollerRPM = 0.0;
         deploySim.setInputVoltage(0.0);
         leftRollerSim.setInputVoltage(0.0);
@@ -104,21 +118,4 @@ public class IntakeIOSim implements IntakeIO {
 
     @Override
     public void setCoastMode(boolean coast) { coastMode = coast; }
-
-    @Override public void forceRetract() {
-        forceExtending = false;
-        forceRetracting = true;
-        closedLoop = false;
-    }
-
-    @Override public void forceExtend() {
-        forceRetracting = false;
-        forceExtending = true;
-        closedLoop = false;
-    }
-
-    @Override public void finishForceRetract() {
-        stopDeploy();
-        deploySim.setState(0.0, 0.0);
-    }
 }

@@ -32,7 +32,7 @@ class EventPathAutoTest {
     double roller, extension;
     @BeforeAll static void hal() {
         assertTrue(HAL.initialize()); org.wpilib.driverstation.internal.DriverStationBackend.observeUserProgramStarting();
-        drive = new SwerveSubsystem(new File(Filesystem.getDeployDirectory(), "swerve/falcon"));
+        drive = frc.robot.TestDrivetrain.get();
     }
     @BeforeEach void setup() {
         SimHooks.pauseTiming();
@@ -117,9 +117,9 @@ class EventPathAutoTest {
         drive.resetOdometry(new Pose2d(start.interpolate(next, 0.3), new org.wpilib.math.geometry.Rotation2d(Math.PI)));
         extension = 0.0; // No encoder-extension gate, including in autonomous.
         cycles(10);
-        assertEquals(2500, roller);
+        assertEquals(frc.robot.Constants.IntakeConstants.ROLLER_RPM, roller);
         cycles(20);
-        assertEquals(2500, roller);
+        assertEquals(frc.robot.Constants.IntakeConstants.ROLLER_RPM, roller);
         auto.end(true);
         intake.periodic();
         assertEquals(0, roller);
@@ -162,11 +162,12 @@ class EventPathAutoTest {
         }, org.wpilib.command2.Commands.none());
         assertEquals(java.util.Set.of("hub:false", "hub:true", "human:false", "human:true",
             "non-human:false", "non-human:true"), selections);
-        Dashboard.putData("Test/CompetitionChooser", chooser.getAutoChooser());
-        Dashboard.update();
-        String[] options = org.wpilib.networktables.NetworkTableInstance.getDefault()
-            .getTable("SmartDashboard").getSubTable("Test/CompetitionChooser")
-            .getEntry("options").getStringArray(new String[0]);
+        // WPILib 2027 publishes choosers as tunables; unit tests have no dashboard backend, so read
+        // the published options through WPILib's mock backend.
+        var backend = new org.wpilib.tunable.MockTunableBackend();
+        org.wpilib.tunable.TunableRegistry.registerBackend("/TestChooser", backend);
+        org.wpilib.tunable.Tunables.publish("/TestChooser/CompetitionChooser", chooser.getAutoChooser());
+        String[] options = backend.getValue("/TestChooser/CompetitionChooser/options", String[].class);
         assertTrue(java.util.Arrays.asList(options).containsAll(java.util.List.of(
             "Blue Left", "Blue Center", "Blue Right", "Red Left", "Red Center", "Red Right")));
         assertEquals("Blue Center", chooser.getAutoChooser().getSelected().getName());
